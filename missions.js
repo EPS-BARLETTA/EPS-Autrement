@@ -97,18 +97,18 @@ const ACTIVITES = {
         champs: [['regle', 'La règle que j’explique', 'Ex. : la cuisine', 1], ['mots', 'Avec mes mots', 'Ex. : dans cette zone, je laisse la balle rebondir avant de frapper', 3], ['astuce', 'Mon astuce pour s’en souvenir', 'Ex. : dans la cuisine, on ne vole pas !', 1]],
         essai: 'Montre ton affiche à deux camarades. Pose-leur ensuite une question pour vérifier.',
         lycee: 'Explique ce que cette règle change dans le jeu.' },
-      { id: 'pic-detective', role: 'Détective', titre: 'Où faut-il viser ?',
-        cadeau: 'Une astuce secrète, trouvée grâce à ton enquête, pour une équipe.',
+      { id: 'pic-detective', role: 'Observateur', titre: 'Où faut-il viser ?',
+        cadeau: 'Un conseil fondé sur tes observations, pour une équipe.',
         brief: ['Choisis une équipe : elle est à gauche sur ton terrain.', 'Pose un point là où la balle finit, pendant une dizaine d’échanges.', 'Cherche la zone qui fait gagner et celle qu’on oublie.'],
         outils: ['impacts', 'textes'],
-        champs: [['indice', 'Mon indice', 'Ex. : les balles au fond font souvent marquer', 2], ['astuce', 'Mon astuce secrète pour l’équipe', 'Ex. : visez loin, puis avancez ensemble', 2]],
+        champs: [['indice', 'Mon indice', 'Ex. : les balles au fond font souvent marquer', 2], ['astuce', 'Mon conseil pour l’équipe', 'Ex. : visez loin, puis avancez ensemble', 2]],
         essai: 'Confie ton astuce à l’équipe avant le prochain match. Est-ce que ça l’aide ?',
         lycee: 'Vérifie ton astuce contre une autre équipe.' }] },
   ultimate: {
     nom: 'Ultimate', objet: 'disque',
     securite: 'Installe-toi derrière la ligne indiquée par le professeur et garde un œil sur le disque.',
     missions: [
-      { id: 'ult-tactique', role: 'Tacticien', titre: 'La combinaison secrète',
+      { id: 'ult-tactique', role: 'Tacticien', titre: 'La combinaison d’équipe',
         cadeau: 'Une action d’équipe dessinée par toi et essayée en match.',
         brief: ['Place ton équipe et les défenseurs.', 'Trace la course d’un joueur, puis la passe.', 'Donne un nom de code à ta combinaison.'],
         outils: ['plan', 'textes'], palette: ['a', 'b', 'objet', 'fleche', 'passe'],
@@ -153,7 +153,7 @@ const ACTIVITES = {
       { id: 'rep-radio', role: 'Jeune reporter', titre: 'Le flash info', journal: 'radio', min: 5, charte: true,
         cadeau: 'Une chronique de 45 secondes, dite devant la classe comme à la radio.',
         brief: ['Trouve l’information la plus marquante de la séance.', 'Écris comme tu parles, avec des phrases courtes.', 'Entraîne-toi à voix haute : 45 secondes, pas plus.'],
-        aide: ['Les secrets d’une bonne voix', ['Souris : cela s’entend', 'Fais une pause avant l’information importante', 'Articule la dernière syllabe de chaque phrase']],
+        aide: ['Pour être bien compris', ['Souris : cela s’entend', 'Fais une pause avant l’information importante', 'Articule la dernière syllabe de chaque phrase']],
         outils: ['textes'], verif: true, accord: 'Les personnes citées sont d’accord. Le professeur a donné son feu vert.',
         champs: [['sport', 'L’activité', 'Ex. : Ultimate', 1], ['titre', 'Le nom de ta chronique', 'Ex. : Les 45 secondes de Lina', 1], ['accroche', 'L’accroche', 'Ex. : Aujourd’hui, au gymnase, un mur a perdu…', 2], ['info', 'L’information', 'Qui ? Quoi ? Comment ?', 4, 600], ['citation', 'Une phrase entendue, mot pour mot', 'Ex. : On a lâché une main, et ça a marché !', 2], ['auteurcit', 'Qui l’a dite ? (prénom)', 'Ex. : Max', 1], ['chute', 'La chute', 'La phrase qu’on retient', 2]],
         essai: 'Dis ta chronique à un camarade qui chronomètre. Est-ce clair ? Est-ce trop long ?',
@@ -164,20 +164,20 @@ const ACTIVITES = {
     nom: 'Aider la séance',
     securite: 'Circule seulement là où le professeur te l’autorise. Tu ne portes pas, tu n’assures pas et tu ne pares pas. Au moindre danger, dis « Stop » et appelle-le.',
     missions: [
-      { id: 'ast-radar', role: 'Éclaireur', titre: 'Le radar des groupes', prive: true,
+      { id: 'ast-radar', role: 'Observateur', titre: 'L’état des groupes', prive: true,
         cadeau: 'Il repère quel groupe a besoin de toi maintenant, et pourquoi.', classe: 'Les groupes bloqués attendent moins longtemps.',
         commande: ['Que doit-il chercher ?', 'radar'],
         brief: ['Fais le tour des groupes sans les interrompre.', 'Note un fait que tu vois, jamais un jugement sur quelqu’un.', 'Refais un tour : la situation change vite.'],
         decide: 'l’ordre de ta tournée et le groupe à aider en premier.',
         suivi: { nom: 'Groupe', etats: ['Avance seul', 'Un coup de pouce', 'Bloqué'], note: 'Ce que je vois', ex: 'Ex. : ils discutent mais personne n’essaie', depart: 4, min: 3, groupes: true },
         reco: ['Quel groupe aller voir en premier, et pourquoi ?', 'Ex. : le groupe C, ils n’ont pas compris le départ'] },
-      { id: 'ast-sos', role: 'Spécialiste', titre: 'Le poste SOS', prive: true,
+      { id: 'ast-sos', role: 'Spécialiste', titre: 'Le point d’aide', prive: true,
         cadeau: 'Il tient un point d’aide sur un geste que tu lui as expliqué.', classe: 'Un camarade bloqué trouve de l’aide tout de suite.',
         commande: ['De quel geste devient-il le spécialiste ?', 'sos'],
         brief: ['Fais-toi expliquer le geste par le professeur, jusqu’à pouvoir l’expliquer à ton tour.', 'Trouve UNE phrase et UN dessin qui font comprendre.', 'Installe ton poste à un endroit visible, hors de la zone de pratique.'],
         decide: 'tes mots, ton dessin et la façon d’inviter les autres à venir.',
         outils: ['plan', 'textes'], palette: ['num', 'a', 'fleche', 'objet'], aideNum: 'Ex. : Regarde ici.',
-        champs: [['phrase', 'Ma phrase magique', 'Ex. : tes bras sont des cordes, pas des moteurs', 1], ['erreur', 'L’erreur que je m’attends à voir', 'Ex. : ils tirent dès le départ', 1]],
+        champs: [['phrase', 'Ma phrase clé', 'Ex. : bras tendus dès que tu cherches une prise', 1], ['erreur', 'L’erreur que je m’attends à voir', 'Ex. : ils tirent dès le départ', 1]],
         suivi: { nom: 'Prénom', etats: ['Débloqué', 'En bonne voie', 'À envoyer au prof'], note: 'Ce qui l’a aidé', ex: 'Ex. : le dessin, plus que la phrase', depart: 2, min: 1, eleves: true },
         reco: ['Que faudrait-il revoir avec toute la classe ?', 'Ex. : trois élèves sur quatre oublient de regarder leurs pieds'] },
       { id: 'ast-regie', role: 'Régisseur', titre: 'Chef de plateau',
@@ -196,11 +196,11 @@ const ACTIVITES = {
         decide: 'à qui tu parles et ce que tu proposes.',
         suivi: { nom: 'Avis', etats: ['Ça me va', 'Ça dépend', 'À changer'], note: 'La raison, en quelques mots', ex: 'Ex. : on attend trop entre deux matchs', depart: 5, min: 5, anonyme: true },
         reco: ['Ma proposition, au nom de la classe', 'Ex. : des matchs plus courts pour jouer plus souvent'] },
-      { id: 'ast-pepites', role: 'Chercheur de pépites', titre: 'Ce que personne n’a vu',
+      { id: 'ast-pepites', role: 'Observateur', titre: 'Les réussites discrètes',
         cadeau: 'Il repère trois réussites discrètes que tu n’as pas pu voir.', classe: 'Des élèves discrets sont enfin remarqués.',
-        commande: ['Quelle sorte de pépite chercher ?', 'pepites'],
+        commande: ['Quelle sorte de réussite chercher ?', 'pepites'],
         brief: ['Regarde ceux que l’on remarque le moins.', 'Note un fait précis : un progrès, un effort, un coup de main.', 'Choisis au moins une personne à qui tu parles rarement, et demande son accord avant de la citer.'],
-        decide: 'les trois pépites. Personne ne te les souffle.',
+        decide: 'les trois réussites à mettre en avant.',
         suivi: { nom: 'Prénom', note: 'Ce que j’ai vu, précisément', ex: 'Ex. : elle a recommencé cinq fois sans râler', depart: 3, min: 3, eleves: true },
         reco: ['La phrase que tu diras à la classe', 'Ex. : aujourd’hui, j’ai vu trois choses que vous avez peut-être ratées'] },
       { id: 'ast-relais', role: 'Passeur', titre: 'Le message aux absents',
@@ -211,12 +211,12 @@ const ACTIVITES = {
         champs: [['fait', 'Ce qu’on a fait', 'Ex. : on a appris à se reposer en pleine voie', 2], ['cle', 'Le truc à retenir', 'Ex. : bras tendus, on respire, on repart', 2], ['dur', 'Ce qui a coincé pour beaucoup', 'Ex. : lâcher une main', 2], ['pret', 'Pour être prêt la prochaine fois', 'Ex. : choisis déjà ta voie', 2]],
         essai: 'Fais lire ton message à un camarade présent. Un absent comprendrait-il sans toi ?',
         lycee: 'Écris-le sous la forme qui te ressemble : message, liste, mini-dialogue.' }] },
-  /* Missions secrètes : un secret, un enjeu, une révélation devant la classe. Le professeur est toujours au courant. */
+  /* Défis : un enjeu réel, un résultat que l'on découvre avec la classe. Ton sobre, valable de la 6e à la Terminale. */
   secret: {
-    nom: 'Mission secrète',
+    nom: 'Relever un défi',
     securite: 'Reste hors de la zone de pratique et ne distrais jamais quelqu’un qui grimpe, assure, porte ou pare. En cas de danger, tu oublies ta mission et tu parles tout de suite.',
     missions: [
-      { id: 'sec-infiltre', role: 'Agent infiltré', titre: 'L’infiltré', secret: 'Quelque chose a changé pendant ce cours. Qui a une idée ?',
+      { id: 'sec-infiltre', retire: true, role: 'Agent infiltré', titre: 'L’infiltré', secret: 'Quelque chose a changé pendant ce cours. Qui a une idée ?',
         cadeau: 'Il fait bouger l’ambiance du cours sans que personne ne sache d’où ça vient.',
         brief: ['Choisis un objectif secret qui fait du bien au groupe.', 'Agis sans te faire repérer. Si on te questionne, reste mystérieux.', 'Si quelqu’un est gêné, tu arrêtes : un bon agent ne met personne mal à l’aise.'],
         aide: ['Objectifs possibles', ['Faire s’encourager trois élèves qui ne se parlent jamais', 'Lancer un geste ou un cri que les autres reprennent sans le savoir', 'Redonner le sourire à un groupe découragé', 'Obtenir cinq « merci » sans jamais les demander']],
@@ -224,28 +224,28 @@ const ACTIVITES = {
         champs: [['objectif', 'Mon objectif secret', 'Une seule chose, que tu pourras vérifier', 2], ['tactique', 'Ma première action', 'Discrète et simple', 2]],
         essai: 'À toi de jouer. Agis, observe, et garde ton visage impassible.',
         mots: { t1: 'Sur le terrain, incognito', qui: 'Qui as-tu réussi à entraîner ?', plus: ['Ce qui a changé', 'Ex. : deux groupes se sont mis à s’applaudir'], moins: ['Le moment où tu as failli être découvert', 'Ex. : Zoé m’a demandé pourquoi je souriais'], t2: 'Deuxième tentative', p2: 'Un agent change de tactique quand il le faut. Quelle est la tienne ?', change: ['Ma nouvelle tactique', 'Ex. : je passe par quelqu’un que tout le monde écoute'] } },
-      { id: 'sec-prono', role: 'Devin', titre: 'Le pari scellé', secret: 'Trois paris ont été scellés avant le début. Tombés justes, ou complètement à côté ?', pari: true, min: 6, idees: 'PARIS',
-        cadeau: 'Il scelle trois paris sur la séance. La classe découvre à la fin s’il avait vu juste.',
-        brief: ['Écris trois questions sur ce qui va se passer aujourd’hui.', 'Parie une réponse précise pour chacune.', 'On parie sur le jeu, jamais sur la réussite ou l’échec d’une personne.'],
+      { id: 'sec-prono', role: 'Analyste', titre: 'Le pronostic', secret: 'Trois pronostics ont été posés en début de séance. Étaient-ils justes ?', pari: true, min: 6, idees: 'PARIS',
+        cadeau: 'Il pose trois pronostics sur la séance, puis les confronte à la réalité devant la classe.',
+        brief: ['Choisis trois choses que l’on pourra vérifier pendant la séance.', 'Donne une réponse précise, en t’appuyant sur ce que tu connais de la classe et du jeu.', 'Le pronostic porte sur le jeu, jamais sur la réussite ou l’échec d’une personne.'],
         outils: ['textes'],
-        champs: [['q1', 'Question 1', 'Facile', 1], ['p1', 'Mon pari', 'Un nombre, un mot, une réponse nette', 1], ['q2', 'Question 2', 'Plus risquée', 1], ['p2', 'Mon pari', 'Sois précis', 1], ['q3', 'Question 3', 'Complètement folle', 1], ['p3', 'Mon pari', 'Ose', 1]],
+        champs: [['q1', 'Question 1', 'Ex. : combien de… ?', 1], ['p1', 'Mon pronostic', 'Une réponse nette', 1], ['q2', 'Question 2', 'Quelque chose que l’on peut compter ou vérifier', 1], ['p2', 'Mon pronostic', 'Sois précis', 1], ['q3', 'Question 3', 'La plus difficile à prévoir', 1], ['p3', 'Mon pronostic', 'Une réponse nette', 1]],
         live: [['r1', 'Réalité 1', 'Ce qui s’est vraiment passé', 1], ['r2', 'Réalité 2', 'Ce qui s’est vraiment passé', 1], ['r3', 'Réalité 3', 'Ce qui s’est vraiment passé', 1]],
-        essai: 'Tes paris sont scellés : impossible de les changer. Mène l’enquête et note la réalité.',
-        mots: { t1: 'La vérité, rien que la vérité', qui: 'Qui a vérifié avec toi ?', plus: ['Le moment où tu as compris que tu avais raison… ou tort', 'Ex. : au 23e échange, j’ai su que c’était perdu'], t2: 'Qu’est-ce qui t’a surpris ?', p2: 'Un pari raté apprend souvent plus qu’un pari gagné.', change: ['Ce que je n’avais pas vu venir', 'Ex. : les plus calmes ont tenu le plus longtemps'] } },
-      { id: 'sec-maitre', role: 'Maître du jeu', titre: 'Les cartes événement', secret: 'Trois cartes. Personne ne sait ce qu’elles cachent, sauf une personne.', idees: 'EVENEMENTS',
-        cadeau: 'Il invente trois événements et les déclenche en plein cours, à ton signal.',
-        brief: ['Crée trois cartes qui changent le jeu pendant quelques minutes.', 'Garde-les secrètes jusqu’au moment de les lancer.', 'Annonce-les comme un vrai animateur : pause, regard, puis tu lâches la règle.'],
-        outils: ['cartes'], verif: true, accord: 'Le professeur a vu mes cartes et me dira quand les lancer.',
-        cartes: { nom: 'Carte', titre: 'Le nom de l’événement', exT: 'Ex. : Tempête sur le terrain', detail: 'Ce qui change', exD: 'Ex. : pendant 3 minutes…', depart: 3 },
-        essai: 'Au signal du professeur, lance ta première carte. Laquelle fait le plus réagir ?',
-        mots: { t1: 'C’est toi qui déclenches', qui: 'Qui a joué ta carte ?', plus: ['La réaction que tu n’oublieras pas', 'Ex. : tout le monde a crié en même temps'], moins: ['Ce que tu n’avais pas prévu', 'Ex. : ils ont trouvé une astuce pour contourner la règle'], t2: 'Rends ta carte encore plus forte' } },
-      { id: 'sec-muet', role: 'Coach muet', titre: 'Pas un mot', secret: 'Pendant tout ce temps, qu’est-ce qu’on essayait de vous dire ?',
+        essai: 'Tes pronostics sont enregistrés et ne changent plus. Observe et note ce qui se passe vraiment.',
+        mots: { t1: 'Confronte à la réalité', qui: 'Qui a vérifié avec toi ?', plus: ['Ce qui explique le résultat', 'Ex. : les échanges sont plus longs quand ils jouent haut'], t2: 'Qu’est-ce qui t’a surpris ?', p2: 'Un écart entre ton pronostic et la réalité est intéressant : c’est lui qu’il faut expliquer.', change: ['Ce que je n’avais pas vu venir', 'Ex. : les plus calmes ont tenu le plus longtemps'] } },
+      { id: 'sec-maitre', role: 'Meneur de jeu', titre: 'Relancer le jeu', secret: 'Une règle a changé pendant la séance. Dans quel but, à votre avis ?', idees: 'EVENEMENTS',
+        cadeau: 'Il prépare trois règles qui relancent le jeu et les annonce à la classe, à ton signal.',
+        brief: ['Prépare trois changements de règle, courts et faciles à comprendre.', 'Pour chacun, sais ce que tu veux provoquer : plus d’échanges, plus de passes, plus de précision.', 'Annonce ta règle en une phrase, puis observe.'],
+        outils: ['cartes'], verif: true, accord: 'Le professeur a validé mes règles et me dira quand les lancer.',
+        cartes: { nom: 'Règle', titre: 'La règle, en une phrase', exT: 'Ex. : tenir huit frappes avant de pouvoir marquer', detail: 'Ce que je veux provoquer', exD: 'Ex. : des échanges plus longs', depart: 3 },
+        essai: 'Au signal du professeur, lance ta première règle. Provoque-t-elle ce que tu voulais ?',
+        mots: { t1: 'À toi de lancer', qui: 'Qui a joué avec ta règle ?', plus: ['Ce que la règle a changé dans le jeu', 'Ex. : ils ont arrêté de smasher tout de suite'], moins: ['Ce que tu n’avais pas prévu', 'Ex. : ils ont trouvé une astuce pour contourner la règle'], t2: 'Ajuste une de tes règles' } },
+      { id: 'sec-muet', role: 'Coach', titre: 'Coacher sans parler', secret: 'Un groupe a été coaché sans un mot. Quel était le message ?',
         cadeau: 'Il aide un groupe à progresser sans prononcer un seul mot.',
-        brief: ['Choisis avec le professeur ce que le groupe doit réussir.', 'Prépare tes gestes et tes dessins : ce sont tes seules armes.', 'Pas un mot, sauf danger. Là, tu parles tout de suite.'],
+        brief: ['Choisis avec le professeur ce que le groupe doit réussir.', 'Prépare quelques gestes et un dessin pour te faire comprendre.', 'Pas un mot, sauf danger. Là, tu parles tout de suite.'],
         outils: ['textes', 'plan'], palette: ['num', 'a', 'b', 'fleche', 'objet'], aideNum: 'Pour toi seul : ce que ce point veut dire',
-        champs: [['objectif', 'Ce qu’ils doivent comprendre', 'Ex. : se replacer au centre après la frappe', 1], ['gestes', 'Mon code secret de gestes', 'Ex. : deux mains ouvertes = recule', 3]],
-        essai: 'Retrouve ton groupe. Tu te tais, tu montres, tu dessines. Combien de temps avant qu’ils comprennent ?',
-        mots: { t1: 'Silence absolu', qui: 'Qui a compris ?', plus: ['Le geste qui a tout débloqué', 'Ex. : j’ai mimé un ressort'], moins: ['Le plus gros malentendu', 'Ex. : ils ont cru que je voulais de l’eau'], t2: 'Un seul geste à changer' } }] }
+        champs: [['objectif', 'Ce qu’ils doivent comprendre', 'Ex. : se replacer au centre après la frappe', 1], ['gestes', 'Les gestes que je vais utiliser', 'Ex. : deux mains ouvertes = recule', 3]],
+        essai: 'Retrouve ton groupe et guide-le seulement par le geste et le dessin. Qu’est-ce qui passe bien, qu’est-ce qui ne passe pas ?',
+        mots: { t1: 'Par le geste', qui: 'Qui a compris ?', plus: ['Le geste qui a tout débloqué', 'Ex. : montrer le centre du terrain après chaque frappe'], moins: ['Ce qui a été mal compris', 'Ex. : ils ont reculé au lieu de se replacer'], t2: 'Un seul geste à changer' } }] }
 };
 /* Aménagements : ils changent les conseils donnés, jamais la valeur du travail. */
 const AMENAGEMENTS = {
@@ -268,10 +268,41 @@ const COMMANDES = {
 const RDV = ['Dans 10 minutes', 'À la moitié de la séance', 'Avant le prochain changement', '10 minutes avant la fin'];
 /* Le professeur répond toujours : c'est ce qui donne du poids au travail. */
 const SUITES = ['Appliqué tout de suite', 'On le fait à la prochaine séance', 'Je le garde pour une autre classe', 'Pas cette fois, et je t’explique pourquoi'];
-/* Idées pour les missions secrètes, selon le sport. */
+/* Exemples pour les défis, selon le sport. */
 const IDEES = {
-  PARIS: ['Idées de paris', { escalade: ['Combien de voies seront terminées aujourd’hui ?', 'Quelle couleur de voie sera la plus essayée ?'], acro: ['Combien de pyramides tiendront du premier coup ?', 'Quel thème reviendra le plus ?'], badminton: ['Combien de frappes dans le plus long échange ?', 'Combien de volants finiront dans le filet en 5 minutes ?'], pickleball: ['Combien de coups dans le plus long échange ?', 'Combien de fautes dans la cuisine en 5 minutes ?'], ultimate: ['Combien de passes dans la plus longue série ?', 'Combien de points marqués en tout ?'] }],
-  EVENEMENTS: ['Idées de cartes', { escalade: ['Pieds de velours : on grimpe sans faire de bruit avec les pieds', 'Grand ralenti : chaque mouvement dure trois secondes', 'Baptême : chaque cordée donne un nom à sa voie'], acro: ['Miroir : l’entrée en scène se fait en symétrie', 'Ralenti : les déplacements se font au ralenti', 'Statue : une position de fin que personne n’attend'], badminton: ['Or : un amorti gagnant vaut deux points', 'Monde à l’envers : on sert de l’autre main', 'Alliance : on marque ensemble en tenant 15 frappes'], pickleball: ['Patience : huit frappes avant de pouvoir marquer', 'Trésor : toucher la cible vaut trois points', 'Échange : les partenaires changent à chaque point'], ultimate: ['Tous pour un : chacun touche le disque avant de marquer', 'Silence : deux minutes sans parler', 'Éclair : le prochain point vaut double'] }]
+  PARIS: ['Des questions possibles', { escalade: ['Combien de voies seront terminées aujourd’hui ?', 'Combien de cordées changeront de voie après un échec ?'], acro: ['Combien de pyramides tiendront du premier coup ?', 'Combien de temps pour assembler l’enchaînement complet ?'], badminton: ['Combien de frappes dans le plus long échange ?', 'Quelle zone fera marquer le plus de points ?'], pickleball: ['Combien de coups dans le plus long échange ?', 'Combien de fautes dans la cuisine en 5 minutes ?'], ultimate: ['Combien de passes dans la plus longue série ?', 'Combien de disques perdus sans pression d’un défenseur ?'] }],
+  EVENEMENTS: ['Des règles possibles', { escalade: ['Grimper en posant chaque pied sans bruit', 'Marquer un temps de repos à mi-voie, bras tendus'], acro: ['Réaliser une transition au ralenti', 'Entrer en scène de façon symétrique'], badminton: ['Un point gagné au filet vaut deux points', 'Tenir huit frappes avant de pouvoir marquer'], pickleball: ['Tenir huit frappes avant de pouvoir marquer', 'Changer de partenaire tous les trois points'], ultimate: ['Chacun touche le disque avant de marquer', 'Deux minutes sans parler : on se démarque pour être vu'] }]
 };
-/* Cartes imprévu : l'élève choisit d'en tirer une, ou non. */
-const IMPREVUS = ['Résume ton travail en six mots, pas un de plus.', 'Fais expliquer ton idée par quelqu’un d’autre. A-t-il vraiment compris ?', 'Trouve une personne qui n’est pas d’accord et sers-toi de son idée.', 'Convaincs ton professeur en vingt secondes, montre en main.', 'Explique ton idée une fois sans dire un mot.', 'Change un élément au hasard et regarde ce qui se passe.', 'Donne à ta création un nom que tout le monde retiendra.', 'Demande de l’aide à quelqu’un à qui tu ne parles jamais.', 'Fais participer le plus discret de la classe, s’il est d’accord.', 'Présente ton travail comme une bande-annonce de film.'];
+/* Défi en plus : l'élève choisit d'en prendre un, ou non. */
+const IMPREVUS = ['Résume ton travail en une seule phrase, claire pour tous.', 'Fais expliquer ton idée par quelqu’un d’autre. Qu’a-t-il retenu ?', 'Trouve une personne qui n’est pas d’accord et améliore ton travail grâce à elle.', 'Présente ton idée au professeur en vingt secondes.', 'Demande l’avis de quelqu’un à qui tu parles rarement.'];
+/* Ce que l'élève apprend dans chaque mission. Se lit après « Il apprend à » ou « Tu apprends à ».
+   Une mission sans apprentissage clair n'a pas sa place ici. */
+const APPRENDS = {
+  'esc-topo': 'lire une voie et repérer les moments où l’on peut économiser ses forces',
+  'esc-defi': 'relier une contrainte à ce qu’elle fait progresser : équilibre, précision ou relâchement',
+  'esc-avantapres': 'observer un geste, isoler une cause et donner un conseil utile',
+  'acr-scenario': 'construire un enchaînement avec un début, des liaisons et une fin',
+  'acr-scene': 'organiser l’espace et l’orientation par rapport au public',
+  'acr-critique': 'apprécier une prestation à partir de critères, et argumenter',
+  'bad-plan': 'transformer des observations en choix tactique',
+  'bad-atelier': 'construire un exercice à partir d’un besoin, avec un critère de réussite',
+  'bad-echauff': 'préparer le corps de façon progressive et adaptée à l’activité',
+  'pic-jeu': 'comprendre comment une règle modifie la façon de jouer',
+  'pic-regle': 'expliquer une règle et à quoi elle sert dans le jeu',
+  'pic-detective': 'chercher des indices dans le jeu pour choisir où viser',
+  'ult-tactique': 'coordonner une course et une passe pour créer un espace libre',
+  'ult-journal': 'comprendre ce qui fait basculer un match et distinguer un fait d’une opinion',
+  'ult-jeu': 'organiser un jeu où chacun participe et progresse',
+  'ast-radar': 'observer avec un critère précis et fixer une priorité',
+  'ast-sos': 'comprendre un geste assez bien pour l’expliquer à quelqu’un',
+  'ast-regie': 'organiser l’espace, le temps et les rôles d’un groupe',
+  'ast-voix': 'recueillir des avis, en faire la synthèse et argumenter une proposition',
+  'ast-pepites': 'reconnaître un progrès ou un effort à partir de faits',
+  'ast-relais': 'dégager l’essentiel d’une séance et le transmettre',
+  'sec-prono': 'faire une hypothèse sur le jeu, la vérifier et expliquer l’écart',
+  'sec-maitre': 'agir sur une règle pour provoquer un comportement de jeu',
+  'sec-muet': 'trouver l’information essentielle d’un geste et la rendre visible',
+  'rep-article': 'choisir un angle, vérifier des faits et construire un récit',
+  'rep-interview': 'préparer des questions ouvertes et restituer fidèlement une parole',
+  'rep-radio': 'hiérarchiser une information et la dire clairement à voix haute'
+};

@@ -1,8 +1,18 @@
 # EPS Autrement
 
-Des missions pour les élèves dispensés de pratique. L'élève **crée** quelque chose d'utile, la classe l'**essaie**, il l'**améliore**, puis il le **présente**.
+Donner une vraie place à l'élève dispensé de pratique.
 
-18 missions : escalade, acrosport, badminton, pickleball, ultimate, et une rubrique **Jeune reporter** valable pour tous les sports (article, interview, flash info).
+**La règle pour accepter une mission : si cet élève n'était pas là, il manquerait quelque chose à la séance.**
+
+| | Aider la séance | Créer pour la classe | Raconter |
+|---|---|---|---|
+| Le professeur | passe une commande en 10 secondes, puis répond | choisit une création utile au cycle | donne son feu vert |
+| L'élève | observe, décide, propose | crée, fait essayer, améliore | enquête, écrit, fait relire |
+| La classe | reçoit de l'aide ou une réponse | essaie et réutilise | se reconnaît dans le récit |
+
+24 missions : 6 d'aide, 15 de création (3 par sport) et 3 de jeune reporter. Sports : escalade, acrosport, badminton, pickleball, ultimate.
+
+Chaque travail reçoit une **réponse du professeur** : appliqué, prévu, gardé ou refusé avec une explication. Ce qui concerne des groupes ou des élèves en difficulté reste sur l'écran du professeur et n'apparaît pas dans la version montrée à la classe.
 
 ## Pendant la séance
 
@@ -24,7 +34,7 @@ Dans le carnet : Applications → Connecter une application, coller l'adresse, a
 
 ## Ajouter ou modifier une mission
 
-Tout est dans `missions.js`. Copier un bloc et lui donner un nouvel `id`. Ne pas réutiliser un ancien `id` : des travaux enregistrés s'en servent. Après une modification, augmenter le numéro de `CACHE` dans `sw.js`.
+Tout est dans `missions.js`, y compris les commandes proposées par sport (`COMMANDES`). Copier un bloc et lui donner un nouvel `id`. Ne pas réutiliser un ancien `id` : des travaux enregistrés s'en servent. Après une modification, augmenter le numéro de `CACHE` dans `sw.js`.
 
 ## Jeune reporter
 

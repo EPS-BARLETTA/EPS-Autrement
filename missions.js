@@ -157,7 +157,60 @@ const ACTIVITES = {
         outils: ['textes'], verif: true, accord: 'Les personnes citées sont d’accord. Le professeur a donné son feu vert.',
         champs: [['sport', 'L’activité', 'Ex. : Ultimate', 1], ['titre', 'Le nom de ta chronique', 'Ex. : Les 45 secondes de Lina', 1], ['accroche', 'L’accroche', 'Ex. : Aujourd’hui, au gymnase, un mur a perdu…', 2], ['info', 'L’information', 'Qui ? Quoi ? Comment ?', 4, 600], ['citation', 'Une phrase entendue, mot pour mot', 'Ex. : On a lâché une main, et ça a marché !', 2], ['auteurcit', 'Qui l’a dite ? (prénom)', 'Ex. : Max', 1], ['chute', 'La chute', 'La phrase qu’on retient', 2]],
         essai: 'Dis ta chronique à un camarade qui chronomètre. Est-ce clair ? Est-ce trop long ?',
-        lycee: 'Ajoute un chiffre que tu as vérifié et explique ce qu’il montre.' }] }
+        lycee: 'Ajoute un chiffre que tu as vérifié et explique ce qu’il montre.' }] },
+  /* Aider la séance en direct. Règle de tri : si l'élève n'était pas là, il manquerait quelque chose.
+     Le professeur passe une commande, l'élève agit et décide, il recommande, le professeur répond. */
+  assistant: {
+    nom: 'Aider la séance',
+    securite: 'Circule seulement là où le professeur te l’autorise. Tu ne portes pas, tu n’assures pas et tu ne pares pas. Au moindre danger, dis « Stop » et appelle-le.',
+    missions: [
+      { id: 'ast-radar', role: 'Éclaireur', titre: 'Le radar des groupes', prive: true,
+        cadeau: 'Il repère quel groupe a besoin de toi maintenant, et pourquoi.', classe: 'Les groupes bloqués attendent moins longtemps.',
+        commande: ['Que doit-il chercher ?', 'radar'],
+        brief: ['Fais le tour des groupes sans les interrompre.', 'Note un fait que tu vois, jamais un jugement sur quelqu’un.', 'Refais un tour : la situation change vite.'],
+        decide: 'l’ordre de ta tournée et le groupe à aider en premier.',
+        suivi: { nom: 'Groupe', etats: ['Avance seul', 'Un coup de pouce', 'Bloqué'], note: 'Ce que je vois', ex: 'Ex. : ils discutent mais personne n’essaie', depart: 4, min: 3, groupes: true },
+        reco: ['Quel groupe aller voir en premier, et pourquoi ?', 'Ex. : le groupe C, ils n’ont pas compris le départ'] },
+      { id: 'ast-sos', role: 'Spécialiste', titre: 'Le poste SOS', prive: true,
+        cadeau: 'Il tient un point d’aide sur un geste que tu lui as expliqué.', classe: 'Un camarade bloqué trouve de l’aide tout de suite.',
+        commande: ['De quel geste devient-il le spécialiste ?', 'sos'],
+        brief: ['Fais-toi expliquer le geste par le professeur, jusqu’à pouvoir l’expliquer à ton tour.', 'Trouve UNE phrase et UN dessin qui font comprendre.', 'Installe ton poste à un endroit visible, hors de la zone de pratique.'],
+        decide: 'tes mots, ton dessin et la façon d’inviter les autres à venir.',
+        outils: ['plan', 'textes'], palette: ['num', 'a', 'fleche', 'objet'], aideNum: 'Ex. : Regarde ici.',
+        champs: [['phrase', 'Ma phrase magique', 'Ex. : tes bras sont des cordes, pas des moteurs', 1], ['erreur', 'L’erreur que je m’attends à voir', 'Ex. : ils tirent dès le départ', 1]],
+        suivi: { nom: 'Prénom', etats: ['Débloqué', 'En bonne voie', 'À envoyer au prof'], note: 'Ce qui l’a aidé', ex: 'Ex. : le dessin, plus que la phrase', depart: 2, min: 1, eleves: true },
+        reco: ['Que faudrait-il revoir avec toute la classe ?', 'Ex. : trois élèves sur quatre oublient de regarder leurs pieds'] },
+      { id: 'ast-regie', role: 'Régisseur', titre: 'Chef de plateau',
+        cadeau: 'Il prépare le prochain atelier pour que tout s’enchaîne.', classe: 'Moins d’attente, plus de temps de jeu.',
+        commande: ['Que doit-il préparer ?', 'regie'],
+        brief: ['Dessine l’installation : matériel, places, sens de circulation.', 'Fais la liste des tâches et choisis avec les autres qui s’en charge.', 'Tu diriges, tu ne portes pas.'],
+        decide: 'qui fait quoi et dans quel ordre.',
+        outils: ['plan'], palette: ['plot', 'cible', 'a', 'fleche', 'num'], aideNum: 'Ex. : Tapis ici.',
+        suivi: { nom: 'Tâche', etats: ['Prêt', 'En cours', 'À faire'], note: 'Qui s’en charge', ex: 'Ex. : Tom et Zoé', depart: 3, min: 2 },
+        live: [['t1', 'Durée du premier changement', 'Ex. : 4 min', 1], ['t2', 'Durée après ton organisation', 'Ex. : 2 min 30', 1]],
+        reco: ['Ton astuce pour aller encore plus vite', 'Ex. : les plots restent empilés à côté du terrain 2'] },
+      { id: 'ast-voix', role: 'Porte-parole', titre: 'La voix de la classe', prive: true,
+        cadeau: 'Il recueille des avis et te propose un seul changement.', classe: 'Elle a son mot à dire, et une vraie réponse.',
+        commande: ['Quelle question te poses-tu ?', 'voix'],
+        brief: ['Interroge au moins cinq élèves pendant leurs pauses, pas seulement tes amis.', 'N’écris jamais les prénoms : on parle plus librement.', 'Cherche ce qui revient le plus souvent.'],
+        decide: 'à qui tu parles et ce que tu proposes.',
+        suivi: { nom: 'Avis', etats: ['Ça me va', 'Ça dépend', 'À changer'], note: 'La raison, en quelques mots', ex: 'Ex. : on attend trop entre deux matchs', depart: 5, min: 5, anonyme: true },
+        reco: ['Ma proposition, au nom de la classe', 'Ex. : des matchs plus courts pour jouer plus souvent'] },
+      { id: 'ast-pepites', role: 'Chercheur de pépites', titre: 'Ce que personne n’a vu',
+        cadeau: 'Il repère trois réussites discrètes que tu n’as pas pu voir.', classe: 'Des élèves discrets sont enfin remarqués.',
+        commande: ['Quelle sorte de pépite chercher ?', 'pepites'],
+        brief: ['Regarde ceux que l’on remarque le moins.', 'Note un fait précis : un progrès, un effort, un coup de main.', 'Choisis au moins une personne à qui tu parles rarement, et demande son accord avant de la citer.'],
+        decide: 'les trois pépites. Personne ne te les souffle.',
+        suivi: { nom: 'Prénom', note: 'Ce que j’ai vu, précisément', ex: 'Ex. : elle a recommencé cinq fois sans râler', depart: 3, min: 3, eleves: true },
+        reco: ['La phrase que tu diras à la classe', 'Ex. : aujourd’hui, j’ai vu trois choses que vous avez peut-être ratées'] },
+      { id: 'ast-relais', role: 'Passeur', titre: 'Le message aux absents',
+        cadeau: 'Il prépare de quoi remettre les absents dans le bain.', classe: 'Personne ne revient perdu à la prochaine séance.',
+        commande: ['Que doivent-ils savoir absolument ?', 'relais'],
+        brief: ['Suis la séance avec les yeux de quelqu’un qui n’était pas là.', 'Garde l’essentiel : ce qui sert pour la prochaine fois.', 'Ajoute un dessin si c’est plus clair que des mots.'],
+        outils: ['textes', 'plan'], palette: ['num', 'a', 'b', 'fleche', 'objet'], aideNum: 'Ex. : On démarre ici.', min: 3,
+        champs: [['fait', 'Ce qu’on a fait', 'Ex. : on a appris à se reposer en pleine voie', 2], ['cle', 'Le truc à retenir', 'Ex. : bras tendus, on respire, on repart', 2], ['dur', 'Ce qui a coincé pour beaucoup', 'Ex. : lâcher une main', 2], ['pret', 'Pour être prêt la prochaine fois', 'Ex. : choisis déjà ta voie', 2]],
+        essai: 'Fais lire ton message à un camarade présent. Un absent comprendrait-il sans toi ?',
+        lycee: 'Écris-le sous la forme qui te ressemble : message, liste, mini-dialogue.' }] }
 };
 /* Aménagements : ils changent les conseils donnés, jamais la valeur du travail. */
 const AMENAGEMENTS = {
@@ -168,3 +221,15 @@ const AMENAGEMENTS = {
 const FORTS = ['Idée originale', 'Observation précise', 'Consignes claires', 'Utile au groupe', 'A su améliorer', 'À l’écoute des autres'];
 /* Charte affichée à chaque reporter. */
 const CHARTE = ['Je raconte ce que j’ai vu ou vérifié.', 'Je demande l’accord avant de citer quelqu’un.', 'Je ne me moque de personne.', 'Je fais relire avant de publier.'];
+/* Commandes proposées au professeur, selon le sport. Il peut toujours écrire la sienne. */
+const COMMANDES = {
+  radar: { escalade: ['Qui pousse sur ses jambes ?', 'Quelles cordées se parlent vraiment ?'], acro: ['Quels groupes tiennent trois secondes ?', 'Qui prépare bien la descente ?'], badminton: ['Qui se replace après sa frappe ?', 'Quels terrains ont des échanges longs ?'], pickleball: ['Qui avance ensemble vers le filet ?', 'Où la règle pose-t-elle problème ?'], ultimate: ['Qui se démarque après sa passe ?', 'Tout le monde touche-t-il le disque ?'], tous: ['Quel groupe n’a pas compris la consigne ?'] },
+  sos: { escalade: ['Se reposer bras tendus', 'Regarder et placer ses pieds'], acro: ['Porteur : dos plat, bras verrouillés', 'Se gainer pour être facile à porter'], badminton: ['Le service', 'Le dégagement au fond'], pickleball: ['Le service', 'La règle de la cuisine'], ultimate: ['Le lancer en revers', 'Le pied de pivot'], tous: [] },
+  regie: { tous: ['Installer le prochain atelier', 'Organiser les rotations', 'Tout ranger en quatre minutes'] },
+  voix: { tous: ['L’exercice est-il trop dur ?', 'Faut-il changer les groupes ?', 'Que garder pour la prochaine séance ?'] },
+  pepites: { tous: ['Un progrès', 'Une entraide', 'Un effort discret'] },
+  relais: { tous: ['L’exercice principal', 'La règle nouvelle', 'Ce qui sera évalué'] }
+};
+const RDV = ['Dans 10 minutes', 'À la moitié de la séance', 'Avant le prochain changement', '10 minutes avant la fin'];
+/* Le professeur répond toujours : c'est ce qui donne du poids au travail. */
+const SUITES = ['Appliqué tout de suite', 'On le fait à la prochaine séance', 'Je le garde pour une autre classe', 'Pas cette fois, et je t’explique pourquoi'];

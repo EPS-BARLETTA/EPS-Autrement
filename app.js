@@ -6,13 +6,16 @@ const KEY = 'eps-autrement-v2', FORMAT = 'eps-autrement-1', inCarnet = !!(window
 const CLASSES = ['6e', '4e', '2de', '2de A', '1re', 'Term ABCDE', 'Term FGHI'];
 const MISSIONS = new Map(Object.entries(ACTIVITES).flatMap(([a, x]) => x.missions.map(m => [m.id, { ...m, act: a }])));
 const mission = w => MISSIONS.get(w.mid), act = w => ACTIVITES[mission(w).act];
+const SPORTS = Object.keys(ACTIVITES).filter(k => k !== 'reporter' && k !== 'assistant');
+const FAMILLES = { assistant: ['Aider la séance', 'Il rend un vrai service pendant le cours, sur ta commande.'], creer: ['Créer pour la classe', 'Il fabrique quelque chose que la classe essaie.'], reporter: ['Raconter', 'Il devient jeune reporter de la séance.'] };
+const terrain = w => SPORTS.includes(mission(w).act) ? mission(w).act : w.sport, live = w => !!mission(w).suivi;
 const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
 const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-') };
 const frDate = d => d.split('-').reverse().join('/');
 const str = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
 
 /* ---------- Données ---------- */
-let S = { v: 2, act: 'escalade', sport: 'escalade', classe: '4e', works: [] };
+let S = { v: 2, act: 'escalade', fam: 'assistant', classe: '4e', works: [] };
 let classe = null;                       // contexte reçu du carnet
 let view = { page: 'prof' }, tool = 'num', sel = -1, undo = [], outcome = 'g', solo = null, showing = false;
 
@@ -27,7 +30,10 @@ function clean(w) {
     id: w.id, sid: str(w.sid, 80), name: str(w.name, 40) || 'Élève', cls: str(w.cls, 40), mid: w.mid,
     date: /^\d{4}-\d{2}-\d{2}$/.test(w.date) ? w.date : today(), step: num(w.step | 0, 0, 3), done: w.done === true,
     adapt: list(w.adapt, 3).filter(k => Object.hasOwn(AMENAGEMENTS, k)),
-    f: Object.fromEntries((m.champs || []).map(c => [c[0], str(w.f?.[c[0]], c[4] || 600)])),
+    sport: SPORTS.includes(w.sport) ? w.sport : SPORTS.includes(m.act) ? m.act : 'escalade', opts: list(w.opts, 6).filter(k => MISSIONS.has(k)),
+    commande: str(w.commande, 160), rdv: str(w.rdv, 60), suite: SUITES.includes(w.suite) ? w.suite : '', suiteMot: str(w.suiteMot, 200),
+    rows: list(w.rows, 14).map(x => ({ n: str(x?.n, 60), s: num(x?.s, -1, 2), t: str(x?.t, 200) })),
+    f: Object.fromEntries([...(m.champs || []), ...(m.live || [])].map(c => [c[0], str(w.f?.[c[0]], c[4] || 600)])),
     items: list(w.items, 40).filter(i => KIND.includes(i?.k)).map(i => ({ k: i.k, x: num(i.x, 0, 600), y: num(i.y, 0, 900), ...(i.k === 'fleche' || i.k === 'passe' ? { x2: num(i.x2, 0, 600), y2: num(i.y2, 0, 900) } : {}), ...(i.k === 'num' ? { t: str(i.t, 160) } : {}) })),
     hits: list(w.hits, 60).filter(h => ['g', 'p', 'n'].includes(h?.r)).map(h => ({ x: num(h.x, 0, 600), y: num(h.y, 0, 350), r: h.r })),
     cards: list(w.cards, 10).map(c => ({ t: str(c?.t, 120), d: str(c?.d, 300), m: num(c?.m, 1, 15) })), photo,
@@ -38,7 +44,7 @@ function clean(w) {
 }
 function load(raw) {
   if (!raw || !Array.isArray(raw.works)) return;
-  S = { v: 2, act: Object.hasOwn(ACTIVITES, raw.act) ? raw.act : 'escalade', sport: raw.sport !== 'reporter' && Object.hasOwn(ACTIVITES, raw.sport) ? raw.sport : 'escalade', classe: str(raw.classe, 40) || '4e', works: raw.works.map(clean).filter(Boolean) };
+  S = { v: 2, act: SPORTS.includes(raw.act) ? raw.act : 'escalade', fam: Object.hasOwn(FAMILLES, raw.fam) ? raw.fam : 'assistant', classe: str(raw.classe, 40) || '4e', works: raw.works.map(clean).filter(Boolean) };
 }
 let timer = 0, saving = Promise.resolve();
 function persist() {
@@ -97,11 +103,11 @@ const MARK = {
   plot: () => '<path d="M0-16 14 13H-14Z" fill="#ffd02e" stroke="#0a2a2e" stroke-width="3" stroke-linejoin="round"/>'
 };
 function drawBoard(w, edit) {
-  const a = mission(w).act, H = w.photo ? w.photo.h : 350; let n = 0;
+  const a = terrain(w), H = w.photo ? w.photo.h : 350; let n = 0;
   const items = w.items.map((i, k) => {
     if (i.x2 !== undefined) return arrow(i, k);
     if (i.k === 'num') n++;
-    return `<g class="it ${edit && sel === k ? 'sel' : ''}" data-i="${k}" transform="translate(${i.x} ${i.y})">${i.k === 'objet' ? OBJ[act(w).objet] : MARK[i.k](n)}</g>`;
+    return `<g class="it ${edit && sel === k ? 'sel' : ''}" data-i="${k}" transform="translate(${i.x} ${i.y})">${i.k === 'objet' ? OBJ[ACTIVITES[terrain(w)].objet] : MARK[i.k](n)}</g>`;
   }).join('');
   return `<svg class="board" ${edit ? 'id="board"' : ''} viewBox="0 0 600 ${H}" role="img" aria-label="Dessin de la création">${w.photo ? `<image href="${w.photo.src}" width="600" height="${H}"/>` : GROUND[a]}${items}</svg>`;
 }
@@ -121,14 +127,14 @@ function readHits(w) {
 const level = c => /^\s*[3-6]/.test(c) ? 'college' : 'lycee';
 function hero(title, text, a, mini) { $('#hero').className = 'hero' + (mini ? ' mini' : ''); $('#hero').innerHTML = `<div class="in"><div><small>EPS Autrement</small><h1>${esc(title)}</h1><p>${esc(text)}</p></div>${scene(a)}</div>`; }
 const STATE = ['Crée', 'Fait essayer', 'Améliore', 'Prépare sa fiche'];
-const stateOf = w => w.done ? (w.forts.length || w.mot ? 'Terminé et valorisé' : 'Terminé, à valoriser') : STATE[w.step];
+const stateOf = w => w.done ? (w.suite || w.forts.length || w.mot ? 'Terminé et valorisé' : 'Terminé, il attend ta réponse') : live(w) ? ['Prépare', 'Sur le terrain', 'Attend ta réponse', 'Prépare son annonce'][w.step] : STATE[w.step];
 function workRow(w) {
   const m = mission(w);
-  return `<li><div><b>${esc(w.name)}</b><br><span class="soft">${esc(w.cls)} · ${act(w).nom} · ${frDate(w.date)}</span></div><div>${m.titre}${title(w) !== m.titre ? ' : ' + esc(title(w)) : ''}<br><span class="${w.done ? 'ok' : 'role'}">${stateOf(w)}</span></div><div class="row"><button class="${w.done && !w.forts.length ? 'go' : ''}" data-open="${w.id}">${w.done ? 'Voir la fiche' : 'Ouvrir'}</button>${w.done ? '' : `<button data-qr="${w.id}">QR code</button>`}</div></li>`;
+  return `<li><div><b>${esc(w.name)}</b><br><span class="soft">${esc(w.cls)} · ${ACTIVITES[terrain(w)].nom} · ${frDate(w.date)}</span></div><div>${w.opts.length ? 'Mission au choix de l’élève' : m.titre}${title(w) !== m.titre ? ' : ' + esc(title(w)) : ''}<br><span class="${w.done ? 'ok' : 'role'}">${stateOf(w)}</span>${w.rdv && !w.done ? `<br><span class="soft">Point ensemble : ${esc(low(w.rdv))}</span>` : ''}</div><div class="row"><button class="${w.done && !w.suite ? 'go' : ''}" data-open="${w.id}">${w.done ? 'Voir la fiche' : 'Ouvrir'}</button>${w.done ? '' : `<button data-qr="${w.id}">QR code</button>`}</div></li>`;
 }
 function prof() {
   const d = classe?.date || today(), a = S.act;
-  hero(classe ? classe.class.name + ' : à chacun sa création' : 'Dispensé de pratique, pas de séance', 'L’élève crée, la classe essaie, il améliore, puis il présente.', a);
+  hero(classe ? classe.class.name + ' : à chacun sa création' : 'Dispensé de pratique, pas de séance', 'Sans lui, il manquerait quelque chose à la séance.', a);
   let who;
   if (classe) {
     const row = s => { const w = S.works.find(x => x.sid === s.id && x.date === d); return w ? workRow(w) : `<li><div><b>${esc(s.name)}</b></div><div class="soft">${esc(s.status)}</div><div class="row"><button class="go" data-pick="${esc(s.id)}">Choisir une mission</button></div></li>`; };
@@ -140,26 +146,37 @@ function prof() {
   const shown = classe ? S.works.filter(w => !(w.date === d && classe.students.some(s => s.id === w.sid))) : S.works;
   main.innerHTML = who + `<section><h2>${classe ? 'Créations des séances passées' : 'Les créations'}</h2><p class="soft" style="margin-top:4px">Elles peuvent resservir : un échauffement, un jeu ou un guide se partage avec toute la classe.</p><ul class="list">${shown.map(workRow).join('') || '<li class="soft">Rien pour le moment.</li>'}</ul><div class="row" style="margin-top:14px"><button class="go" data-scan>Scanner le QR code d’un élève</button><label class="file">Recevoir un fichier<input type="file" id="recv" accept=".json,application/json"></label></div></section>`;
 }
+const famMissions = () => ACTIVITES[S.fam === 'creer' ? S.act : S.fam].missions;
 function assign() {
-  const p = view.who; hero('Une mission pour ' + p.name, 'Choisis l’activité ou la rubrique Jeune reporter, puis une mission.', S.act, true);
-  main.innerHTML = `<div class="row">${Object.entries(ACTIVITES).map(([k, x]) => `<button data-act="${k}" aria-pressed="${k === S.act}">${x.nom}</button>`).join('')}</div>
-  <section style="margin-top:22px"><h2>Que veut-il créer ?</h2><div style="margin-top:12px">${ACTIVITES[S.act].missions.map(m => `<article class="miss"><p class="role">${m.role}</p><h3>${m.titre}</h3><p class="soft">${m.cadeau}</p><button class="go" data-give="${m.id}">Confier</button></article>`).join('')}</div></section>
+  const p = view.who; hero('Une mission pour ' + p.name, 'Quelle place veux-tu lui donner aujourd’hui ?', S.fam === 'reporter' ? 'reporter' : S.act, true);
+  main.innerHTML = `<div class="row" role="group" aria-label="Activité">${SPORTS.map(k => `<button data-act="${k}" aria-pressed="${k === S.act}">${ACTIVITES[k].nom}</button>`).join('')}</div>
+  <div class="fams" role="group" aria-label="Type de mission">${Object.entries(FAMILLES).map(([k, x]) => `<button data-fam="${k}" aria-pressed="${k === S.fam}"><b>${x[0]}</b><span>${x[1]}</span></button>`).join('')}</div>
+  <section style="margin-top:8px">${famMissions().map(m => `<article class="miss"><p class="role">${m.role}</p><h3>${m.titre}</h3><p class="soft">${m.cadeau}${m.classe ? `<br><b>Pour la classe :</b> ${m.classe}` : ''}</p><button class="go" data-give="${m.id}">${m.commande ? 'Passer commande' : 'Confier'}</button></article>`).join('')}
+  ${S.fam === 'assistant' ? '' : `<div class="miss"><h3>Il choisit lui-même</h3><p class="soft">Il découvre ces trois missions sur son iPad et prend celle qui lui parle.</p><button data-free>Le laisser choisir</button></div>`}</section>
   <section><h2>Un aménagement ?</h2><p class="soft" style="margin:4px 0 12px">Facultatif. Il adapte les conseils. N’indique jamais de motif médical.</p><div class="row">${Object.entries(AMENAGEMENTS).map(([k, x]) => `<button data-adapt="${k}" aria-pressed="${p.adapt.includes(k)}">${x[0]}</button>`).join('')}</div></section>
   <div class="row end"><button data-home>Retour</button></div>`;
+}
+/* La commande : dix secondes pour dire de quoi la séance a besoin. */
+function order() {
+  const m = MISSIONS.get(view.mid), c = COMMANDES[m.commande[1]], ex = [...(c[S.act] || []), ...c.tous];
+  hero('Ta commande à ' + view.who.name, m.role + '. ' + m.cadeau, S.act, true);
+  main.innerHTML = `<section><h2>${m.commande[0]}</h2><div class="row" style="margin:14px 0">${ex.map(x => `<button data-cmd="${esc(x)}" aria-pressed="${x === view.cmd}">${x}</button>`).join('')}</div><label class="t" for="cmd">Ou avec tes mots</label><input type="text" id="cmd" maxlength="160" value="${esc(view.cmd || '')}" placeholder="Une seule chose, précise"></section>
+  <section><h2>Quand faites-vous le point ?</h2><p class="soft" style="margin:4px 0 12px">Trente secondes suffisent. C’est là que son travail te sert.</p><div class="row">${RDV.map(x => `<button data-rdv="${x}" aria-pressed="${x === view.rdv}">${x}</button>`).join('')}</div></section>
+  <div class="row end"><button data-back-assign>Retour</button><button class="go" data-send>Envoyer la commande</button></div>`;
 }
 
 /* ---------- Parcours élève ---------- */
 const NAMES = ['Créer', 'Faire essayer', 'Améliorer', 'Présenter'];
 const PAL = { num: 'Point numéroté', a: 'Joueur', b: 'Adversaire', cible: 'Cible', plot: 'Plot', objet: 'Objet', fleche: 'Déplacement', passe: 'Passe' };
 function title(w) { const m = mission(w), k = ['nom', 'titre', 'code', 'theme', 'regle', 'but'].find(k => m.champs?.some(c => c[0] === k) && w.f[k].trim()); return w.titre.trim() || (k && !(k === 'regle' && m.id === 'bad-atelier') ? w.f[k].trim() : '') || m.titre; }
-const area = (id, label, ph, val, rows = 2, max = 400) => `<label class="t" for="${id}">${label}</label>` + (rows === 1 ? `<input type="text" id="${id}" data-k="${id}" maxlength="80" placeholder="${esc(ph)}" value="${esc(val)}">` : `<textarea id="${id}" data-k="${id}" rows="${rows}" maxlength="${max}" placeholder="${esc(ph)}">${esc(val)}</textarea>`);
-function palName(w, k) { return k === 'objet' ? act(w).objet[0].toUpperCase() + act(w).objet.slice(1) : k === 'a' && mission(w).act === 'acro' ? 'Élève' : k === 'fleche' && ['badminton', 'pickleball'].includes(mission(w).act) ? 'Trajet' : PAL[k]; }
+const area = (id, label, ph, val, rows = 2, max = 400) => `<label class="t" for="${id}">${label}</label>` + (rows === 1 ? `<input type="text" id="${id}" data-k="${id}" maxlength="120" placeholder="${esc(ph)}" value="${esc(val)}">` : `<textarea id="${id}" data-k="${id}" rows="${rows}" maxlength="${max}" placeholder="${esc(ph)}">${esc(val)}</textarea>`);
+function palName(w, k) { const o = ACTIVITES[terrain(w)].objet; return k === 'objet' ? o[0].toUpperCase() + o.slice(1) : k === 'a' && (terrain(w) === 'acro' || mission(w).act === 'assistant') ? 'Élève' : k === 'fleche' && ['badminton', 'pickleball'].includes(terrain(w)) && mission(w).act !== 'assistant' ? 'Trajet' : PAL[k]; }
 function boardUI(w) {
   const m = mission(w); if (!m.palette.includes(tool)) tool = m.palette[0];
   let n = 0;
   return `<div class="row pal" role="group" aria-label="Que veux-tu poser ?">${m.palette.map(k => `<button data-tool="${k}" aria-pressed="${k === tool}">${palName(w, k)}</button>`).join('')}</div>
-  ${drawBoard(w, true)}<div class="row under"><button data-undo ${undo.length ? '' : 'disabled'}>Annuler</button><button data-rm ${sel >= 0 && w.items[sel] ? '' : 'disabled'}>Supprimer l’élément</button>${act(w).photo ? `<label class="file">${w.photo ? 'Changer la photo' : 'Photo du mur'}<input type="file" id="photo" accept="image/*"></label>${w.photo ? '<button data-nophoto>Retirer la photo</button>' : ''}` : ''}</div>
-  <p class="soft under">${['fleche', 'passe'].includes(tool) ? 'Glisse ton doigt pour tracer.' : 'Touche le dessin pour poser. Glisse un élément pour le déplacer.'}${act(w).photo ? ' Photographie le mur vide : aucun élève dessus.' : ''}</p>
+  ${drawBoard(w, true)}<div class="row under"><button data-undo ${undo.length ? '' : 'disabled'}>Annuler</button><button data-rm ${sel >= 0 && w.items[sel] ? '' : 'disabled'}>Supprimer l’élément</button>${ACTIVITES[terrain(w)].photo ? `<label class="file">${w.photo ? 'Changer la photo' : 'Photo du mur'}<input type="file" id="photo" accept="image/*"></label>${w.photo ? '<button data-nophoto>Retirer la photo</button>' : ''}` : ''}</div>
+  <p class="soft under">${['fleche', 'passe'].includes(tool) ? 'Glisse ton doigt pour tracer.' : 'Touche le dessin pour poser. Glisse un élément pour le déplacer.'}${ACTIVITES[terrain(w)].photo ? ' Photographie le mur vide : aucun élève dessus.' : ''}</p>
   ${w.items.map((i, k) => i.k !== 'num' ? '' : `<div class="note"><i>${++n}</i><input type="text" id="n${k}" data-n="${k}" maxlength="160" aria-label="Texte du point ${n}" placeholder="${esc(m.aideNum || '')}" value="${esc(i.t)}"></div>`).join('')}`;
 }
 const hitsUI = w => `<div class="row pal" role="group" aria-label="Résultat du coup">${Object.entries(HIT).map(([k, x]) => `<button data-out="${k}" aria-pressed="${k === outcome}"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="9" fill="${x[0]}" stroke="#0a2a2e" stroke-width="3"/></svg>${x[1]}</button>`).join('')}</div>${drawHits(w, true)}<div class="row under"><button data-unhit ${w.hits.length ? '' : 'disabled'}>Annuler le dernier</button></div><p class="box gift" id="hitread" role="status">${readHits(w)}</p>`;
@@ -169,21 +186,66 @@ function cardsUI(w) {
   <input type="text" id="ct${i}" data-c="${i},t" maxlength="120" aria-label="${c.titre}" placeholder="${esc(c.exT)}" value="${esc(x.t)}"><textarea id="cd${i}" data-c="${i},d" rows="2" maxlength="300" aria-label="${c.detail}" placeholder="${esc(c.detail + '. ' + c.exD)}">${esc(x.d)}</textarea>
   ${c.minutes ? `<div class="mins"><button data-min="${i},-1" aria-label="Une minute de moins">−</button><output>${x.m} min</output><button data-min="${i},1" aria-label="Une minute de plus">+</button></div>` : ''}</div>`).join('')}<button data-cadd style="margin-top:12px" ${w.cards.length < 10 ? '' : 'disabled'}>Ajouter : ${c.nom.toLowerCase()}</button>`;
 }
-const toolsUI = w => mission(w).outils.map(o => `<div data-part="${o}" style="margin-bottom:26px">${part(w, o)}</div>`).join('');
+const toolsUI = w => (mission(w).outils || []).map(o => `<div data-part="${o}" style="margin-bottom:26px">${part(w, o)}</div>`).join('');
 const part = (w, o) => o === 'plan' ? boardUI(w) : o === 'impacts' ? hitsUI(w) : o === 'cartes' ? cardsUI(w) : mission(w).champs.map(c => area('f.' + c[0], c[1], c[2], w.f[c[0]], c[3], c[4])).join('');
 const repaint = o => { const e = main.querySelector(`[data-part=${o}]`); if (e) e.innerHTML = part(cur(), o); };
-const filled = w => { const t = Object.values(w.f).filter(x => x.trim()).length, need = (mission(w).champs || []).length; return mission(w).outils.every(o => o === 'textes' ? t >= Math.min(mission(w).min || 2, need) : o === 'plan' ? w.items.length >= 3 : o === 'impacts' ? w.hits.length >= 6 : w.cards.filter(c => c.t.trim()).length >= 2); };
-const MISSING = w => { const m = mission(w); if (m.outils.includes('plan') && w.items.length < 3) return 'Pose au moins 3 éléments sur ton dessin.'; if (m.outils.includes('impacts') && w.hits.length < 6) return 'Note au moins 6 coups sur la carte.'; if (m.outils.includes('cartes') && w.cards.filter(c => c.t.trim()).length < 2) return 'Remplis au moins 2 ' + m.cartes.nom.toLowerCase() + 's.'; return m.min ? 'Ton travail n’est pas encore assez complet : remplis au moins ' + m.min + ' cases.' : 'Réponds au moins à deux questions.'; };
+const repaintRows = (w, focus) => { main.querySelector('[data-part=suivi]').innerHTML = rowsUI(w); if (focus) main.querySelector(focus)?.focus({ preventScroll: true }); };
+const filled = w => { const t = Object.values(w.f).filter(x => x.trim()).length, need = (mission(w).champs || []).length; return (mission(w).outils || []).every(o => o === 'textes' ? t >= Math.min(mission(w).min || 2, need) : o === 'plan' ? w.items.length >= 3 : o === 'impacts' ? w.hits.length >= 6 : w.cards.filter(c => c.t.trim()).length >= 2); };
+const MISSING = w => { const m = mission(w); if (!m.outils) return ''; if (m.outils.includes('plan') && w.items.length < 3) return 'Pose au moins 3 éléments sur ton dessin.'; if (m.outils.includes('impacts') && w.hits.length < 6) return 'Note au moins 6 coups sur la carte.'; if (m.outils.includes('cartes') && w.cards.filter(c => c.t.trim()).length < 2) return 'Remplis au moins 2 ' + m.cartes.nom.toLowerCase() + 's.'; return m.min ? 'Ton travail n’est pas encore assez complet : remplis au moins ' + m.min + ' cases.' : 'Réponds au moins à deux questions.'; };
 const tips = w => w.adapt.map(k => `<p class="box gift">${AMENAGEMENTS[k][1]}</p>`).join('');
 function steps(w) { return `<nav class="steps noshow" aria-label="Étapes">${NAMES.map((n, i) => `<button data-step="${i}" ${i === w.step ? 'aria-current="step"' : ''} class="${i < w.step ? 'past' : ''}">${i + 1}. ${n}</button>`).join('')}</nav>`; }
+function choose(w) {
+  hero(w.name + ', à toi de choisir', 'Prends la mission qui te ressemble. Une seule.', terrain(w), true);
+  main.innerHTML = w.opts.map(k => { const m = MISSIONS.get(k); return `<article class="miss"><p class="role">${m.role}</p><h3>${m.titre}</h3><p class="soft">${m.brief[0]}<br><b>À la fin :</b> ${low(m.cadeau)}</p><button class="go" data-take="${k}">Je prends</button></article>`; }).join('') + (solo ? '' : '<div class="row end"><button data-home>Retour professeur</button></div>');
+}
+/* Suivi en direct : une ligne par groupe, élève, tâche ou avis. */
+function rowsUI(w) {
+  const v = mission(w).suivi, people = classe && v.eleves ? classe.students.filter(s => s.active && s.id !== w.sid && !w.rows.some(x => x.n === s.name)) : [];
+  return `<p class="box gift" id="radar" role="status">${readRows(w)}</p>${w.rows.map((x, i) => `<div class="card"><header>${v.anonyme ? `<h3>${v.nom} ${i + 1}</h3>` : `<input type="text" id="rn${i}" data-r="${i},n" maxlength="60" aria-label="${v.nom} ${i + 1}" placeholder="${v.nom} ${i + 1}" value="${esc(x.n)}">`}<button data-rdel="${i}" ${w.rows.length > 1 ? '' : 'disabled'}>Retirer</button></header>
+  ${v.etats ? `<div class="row states" role="group" aria-label="État">${v.etats.map((t, k) => `<button data-rs="${i},${k}" class="s${k}" aria-pressed="${x.s === k}">${t}</button>`).join('')}</div>` : ''}<input type="text" id="rt${i}" data-r="${i},t" maxlength="200" aria-label="${v.note}" placeholder="${esc(v.note + '. ' + v.ex)}" value="${esc(x.t)}"></div>`).join('')}
+  <div class="row" style="margin-top:12px"><button data-radd ${w.rows.length < 14 ? '' : 'disabled'}>Ajouter : ${v.nom.toLowerCase()}</button></div>${people.length ? `<details style="margin-top:12px"><summary><b>Choisir dans la classe</b></summary><div class="row" style="margin-top:10px">${people.map(s => `<button data-rname="${esc(s.name)}">${esc(s.name)}</button>`).join('')}</div></details>` : ''}`;
+}
+const used = w => { const v = mission(w).suivi; return w.rows.filter(x => v.etats ? x.s >= 0 && (v.anonyme || x.n.trim()) : x.n.trim() && x.t.trim()); };
+function readRows(w) {
+  const v = mission(w).suivi, ok = used(w), n = k => ok.filter(x => x.s === k);
+  if (ok.length < v.min) return `${ok.length} sur ${v.min} au minimum. Continue ta tournée.`;
+  if (w.mid === 'ast-radar') { const hot = n(2).length ? n(2) : n(1); return hot.length ? `À regarder d’abord : ${hot.map(x => esc(x.n)).join(', ')}. ${n(0).length} groupe${n(0).length > 1 ? 's avancent' : ' avance'} sans aide.` : 'Tous les groupes avancent seuls. Repasse dans quelques minutes.'; }
+  if (w.mid === 'ast-voix') { const c = [0, 1, 2].map(k => n(k).length), top = c.indexOf(Math.max(...c)); return `${ok.length} avis. Réponse la plus fréquente : « ${v.etats[top]} » (${c[top]}).`; }
+  if (w.mid === 'ast-regie') return n(0).length === ok.length ? 'Tout est prêt. Préviens le professeur !' : `${n(0).length} tâche${n(0).length > 1 ? 's' : ''} sur ${ok.length} prête${n(0).length > 1 ? 's' : ''}.`;
+  if (w.mid === 'ast-sos') return `${ok.length} camarade${ok.length > 1 ? 's' : ''} aidé${ok.length > 1 ? 's' : ''}, ${n(0).length} débloqué${n(0).length > 1 ? 's' : ''}.`;
+  return `${ok.length} pépites trouvées. Bel œil !`;
+}
+const answer = w => `<div class="row">${SUITES.map(x => `<button data-suite="${x}" aria-pressed="${w.suite === x}">${x}</button>`).join('')}</div>${area('suiteMot', 'En une phrase', w.suite === SUITES[3] ? 'Ex. : bonne idée, mais il nous manque un terrain' : 'Ex. : j’ai changé les groupes grâce à toi', w.suiteMot, 1)}`;
+function workLive(w) {
+  const m = mission(w), next = t => `<div class="row end noshow">${w.step ? '<button data-prev>Étape précédente</button>' : solo ? '<span></span>' : '<button data-home>Retour professeur</button>'}<button class="go" data-next>${t}</button></div>`;
+  const cmd = `<div class="box press"><b>La commande du professeur</b><p class="cmd">${esc(w.commande || m.titre)}</p>${w.rdv ? `<p>On fait le point : ${esc(low(w.rdv))}.</p>` : ''}</div>`, safe = `<p class="box safe"><b>Sécurité.</b> ${act(w).securite}</p>`;
+  hero(m.titre, w.step ? m.classe : w.name + ', le professeur compte sur toi. ' + m.classe, terrain(w), true);
+  let html;
+  if (w.step === 0) html = `<div class="duo"><div class="brief">${cmd}<h2 style="margin-top:24px">Comment t’y prendre</h2><ol>${m.brief.map(b => `<li>${b}</li>`).join('')}</ol><p class="box gift"><b>C’est toi qui décides</b><br>${m.decide}</p>${tips(w)}${safe}</div><div>${m.outils ? toolsUI(w) : `<h2>Avant de partir</h2><ol class="go3"><li>Relis la commande : tu sais ce que tu cherches ?</li><li>Repère tes ${m.suivi.nom === 'Groupe' ? 'groupes' : 'camarades'} et ton trajet.</li><li>Une question ? Pose-la maintenant au professeur.</li></ol>`}</div></div>${next('J’y vais')}`;
+  if (w.step === 1) html = `<div class="duo"><div class="brief">${cmd}${tips(w)}${safe}${(m.live || []).map(c => area('f.' + c[0], c[1], c[2], w.f[c[0]], c[3])).join('')}</div><div data-part="suivi">${rowsUI(w)}</div></div>${next('Faire le point')}`;
+  if (w.step === 2) html = `<div class="duo"><div class="brief"><h2>Trente secondes avec le professeur</h2><ol><li>« Tu m’as demandé : ${esc(low(w.commande || m.titre))} »</li><li>« Voici ce que j’ai vu : ${readRows(w)} »</li><li>« Voici ce que je propose. »</li></ol></div><div>${area('change', m.reco[0], m.reco[1], w.change, 3)}<div class="box" style="margin-top:26px"><b>La réponse du professeur</b><p class="soft" style="margin:4px 0 12px">Tends-lui l’iPad : il te répond ici.</p>${answer(w)}</div></div></div>${next('Préparer mon annonce')}`;
+  if (w.step === 3) html = `<h2 class="noshow" style="margin-bottom:14px">Ce que la classe verra</h2>${ficheLive(w, true)}<section class="noshow"><h2>Ton annonce</h2><p class="soft" style="margin:6px 0 10px">Vingt secondes, avec tes mots.</p><ol class="cues"><li>« Aujourd’hui, le professeur m’a confié une mission. »</li><li>${w.mid === 'ast-pepites' ? 'Raconte tes trois pépites, sans te presser.' : w.mid === 'ast-radar' ? '« J’ai aidé le professeur à voir où aller en premier. » Ne nomme aucun groupe.' : `« J’ai proposé : ${esc(low(w.change))} »`}</li><li>${w.suite ? `« Résultat : ${esc(low(w.suite))}. »` : 'Dis ce qui va changer grâce à toi.'}</li></ol>${w.adapt.includes('discret') ? tips({ ...w, adapt: ['discret'] }) : ''}</section>
+    <div class="row end noshow"><button data-prev>Étape précédente</button><div class="row"><button data-show>Montrer en grand</button>${solo ? '<button class="go" data-give-back>Rendre au professeur</button>' : '<button class="go" data-finish>Terminer</button>'}</div></div>`;
+  main.innerHTML = `<nav class="steps noshow" aria-label="Étapes">${['Préparer', 'Sur le terrain', 'Faire le point', 'Pour la classe'].map((n, i) => `<button data-step="${i}" ${i === w.step ? 'aria-current="step"' : ''} class="${i < w.step ? 'past' : ''}">${i + 1}. ${n}</button>`).join('')}</nav>` + html;
+}
+/* open : version montrée à la classe. Le détail des groupes et des élèves reste au professeur. */
+function ficheLive(w, open) {
+  const m = mission(w), hide = open && m.prive, v = m.suivi, tot = used(w);
+  const rows = hide ? '' : tot.length ? `<ul class="found">${tot.map((x, i) => `<li><b>${v.anonyme ? v.nom + ' ' + (i + 1) : esc(x.n)}</b>${v.etats ? ` <span class="st s${x.s}">${v.etats[x.s]}</span>` : ''}${x.t.trim() ? '<br>' + esc(x.t) : ''}</li>`).join('')}</ul>` : '';
+  const dl = [['La mission', w.commande || m.cadeau], ...(m.champs || []).filter(c => w.f[c[0]].trim()).map(c => [c[1], w.f[c[0]]]), ...(m.live || []).filter(c => w.f[c[0]].trim()).map(c => [c[1], w.f[c[0]]]), ...(open && w.mid === 'ast-radar' ? [['Ce que la classe y gagne', m.classe]] : w.mid === 'ast-pepites' && open ? [] : [[m.reco[0], w.change || '…']]), ...(w.suite ? [['La réponse du professeur', w.suite + (w.suiteMot.trim() ? '\n' + w.suiteMot.trim() : '')]] : []), ...(w.forts.length || w.mot.trim() ? [['Ce qu’il a apprécié', [w.forts.join(' · '), w.mot.trim()].filter(Boolean).join('\n')]] : [])];
+  const left = (m.outils?.includes('plan') && w.items.length ? drawBoard(w) + (w.items.some(i => i.t?.trim()) ? `<ol style="margin-top:12px">${w.items.filter(i => i.k === 'num').map(i => `<li>${esc(i.t) || '…'}</li>`).join('')}</ol>` : '') : '') + rows;
+  return `<article class="fiche"><header><p>${ACTIVITES[terrain(w)].nom} · ${m.role}</p><h2 id="ficheT">${m.titre}</h2></header><div class="body">${left ? `<div>${left}</div>` : ''}<dl>${dl.map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl></div><footer>Grâce à ${esc(w.name)}${w.cls ? ' · ' + esc(w.cls) : ''}</footer></article>`;
+}
 function work() {
   const w = cur(), m = mission(w); if (!w) { view = { page: 'prof' }; return draw(); }
+  if (w.opts.length) return choose(w);
   if (w.done && !solo) return finished(w);
+  if (live(w)) return workLive(w);
   hero(m.titre, w.step ? m.cadeau : 'Mission de ' + w.name + ', ' + m.role.toLowerCase() + '. ' + m.cadeau, m.act, true);
   const next = t => `<div class="row end noshow">${w.step ? '<button data-prev>Étape précédente</button>' : solo ? '<span></span>' : '<button data-home>Retour professeur</button>'}<button class="go" data-next>${t}</button></div>`;
   const safe = `<p class="box safe"><b>Sécurité.</b> ${act(w).securite}</p>`;
   let html;
-  if (w.step === 0) html = `<div class="duo"><div class="brief"><h2>Ta mission</h2><ol>${m.brief.map(b => `<li>${b}</li>`).join('')}</ol>${m.aide ? `<div class="box"><b>${m.aide[0]}</b><ul>${m.aide[1].map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${m.charte ? `<div class="box press"><b>Carte de presse EPS</b><p>${esc(w.name)} · ${esc(w.cls)}</p><ul>${CHARTE.map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${tips(w)}${safe}${level(w.cls) === 'lycee' ? `<div class="box"><b>Pour aller plus loin</b><br>${m.lycee}</div>` : ''}</div><div>${toolsUI(w)}</div></div>${next('Ma création est prête')}`;
+  if (w.step === 0) html = `<div class="duo"><div class="brief"><h2>Ta mission</h2><ol>${m.brief.map(b => `<li>${b}</li>`).join('')}</ol>${w.commande ? `<div class="box press"><b>La commande du professeur</b><p class="cmd">${esc(w.commande)}</p></div>` : ''}${m.aide ? `<div class="box"><b>${m.aide[0]}</b><ul>${m.aide[1].map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${m.charte ? `<div class="box press"><b>Carte de presse EPS</b><p>${esc(w.name)} · ${esc(w.cls)}</p><ul>${CHARTE.map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${tips(w)}${safe}${level(w.cls) === 'lycee' ? `<div class="box"><b>Pour aller plus loin</b><br>${m.lycee}</div>` : ''}</div><div>${toolsUI(w)}</div></div>${next('Ma création est prête')}`;
   if (w.step === 1) {
     const people = classe ? classe.students.filter(s => s.active && s.id !== w.sid) : [];
     html = `<div class="duo"><div class="brief"><h2>La classe essaie</h2><p style="margin-top:12px">${m.essai}</p>${tips(w)}${safe}</div><div>
@@ -207,28 +269,29 @@ const low = s => { s = s.trim(); return s[0].toLowerCase() + s.slice(1); }, join
 function journal(w) {
   const m = mission(w), f = Object.fromEntries(Object.entries(w.f).map(([k, v]) => [k, esc(v.trim())])), quote = f.citation ? `<blockquote>« ${f.citation.replace(/^[«"“\s]+|[»"”\s]+$/g, '')} »${f.auteurcit ? `<cite>${f.auteurcit}</cite>` : ''}</blockquote>` : '';
   const body = m.journal === 'interview' ? `${f.qui ? `<p class="chapo">Rencontre avec ${f.qui}</p>` : ''}<div class="cols">${[1, 2, 3].filter(i => f['q' + i] || f['r' + i]).map(i => `<div class="qa"><b>${f['q' + i]}</b><p>${f['r' + i]}</p></div>`).join('')}</div>` : m.journal === 'radio' ? `<p class="chapo">${f.accroche}</p><div class="cols"><p>${f.info}</p></div>${quote}<p class="chapo">${f.chute}</p>` : `<p class="chapo">${f.chapo}</p>${quote}<div class="cols"><p>${f.recit}</p></div>`;
-  const prof = [w.forts.join(' · '), w.mot.trim()].filter(Boolean).join('. ');
+  const prof = [w.suite, w.suiteMot.trim(), w.forts.join(' · '), w.mot.trim()].filter(Boolean).join('. ');
   return `<article class="fiche une"><header><p>${m.journal === 'radio' ? 'À l’antenne' : 'Le journal'} · ${esc(w.cls)}</p><p>${f.sport || 'EPS'} · ${frDate(w.date)}</p></header><div class="une-in"><h2 id="ficheT">${esc(title(w))}</h2>${body}${prof ? `<p class="box gift"><b>Le mot de la rédaction</b><br>${esc(prof)}</p>` : ''}</div><footer>${m.journal === 'interview' ? 'Propos recueillis par' : m.journal === 'radio' ? 'Une chronique de' : 'Reportage de'} ${esc(w.name)}, jeune reporter${!w.noTry && w.who.length ? ' · relecture : ' + esc(joinNames(w.who)) : ''}</footer></article>`;
 }
 function fiche(w) {
+  if (live(w)) return ficheLive(w, showing || solo);
   if (mission(w).journal) return journal(w);
   const m = mission(w), notes = w.items.filter(i => i.k === 'num'), cards = w.cards.filter(c => c.t.trim() || c.d.trim());
-  const left = [m.outils.includes('plan') && w.items.length ? drawBoard(w) : '', m.outils.includes('impacts') && w.hits.length ? drawHits(w) + `<p style="margin-top:8px">${readHits(w)}</p>` : '', notes.some(n => n.t.trim()) ? `<ol style="margin-top:14px">${notes.map(n => `<li>${esc(n.t) || '…'}</li>`).join('')}</ol>` : '', m.outils.includes('cartes') && cards.length ? `<ol>${cards.map(c => `<li><b>${esc(c.t)}</b>${m.cartes.minutes ? ` (${c.m} min)` : ''}${c.d.trim() ? '<br>' + esc(c.d) : ''}</li>`).join('')}</ol>` : ''].join('');
-  const dl = [...(m.champs || []).filter(c => w.f[c[0]].trim() && w.f[c[0]].trim() !== title(w)).map(c => [c[1], w.f[c[0]]]), ...(!w.noTry && w.plus.trim() ? [['À l’essai, ça marche', w.plus]] : []), ...(w.change.trim() ? [['Ce que j’ai amélioré', w.change]] : []), ...(w.forts.length || w.mot.trim() ? [['L’avis du professeur', [w.forts.join(' · '), w.mot.trim()].filter(Boolean).join('\n')]] : [])];
-  return `<article class="fiche"><header><p>${act(w).nom} · ${m.role}</p><h2 id="ficheT">${esc(title(w))}</h2></header><div class="body">${left ? `<div>${left}</div>` : ''}${dl.length ? `<dl>${dl.map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>` : ''}</div><footer>Créé par ${esc(w.name)}${w.cls ? ' · ' + esc(w.cls) : ''}${!w.noTry && w.who.length ? ' · essayé par ' + esc(joinNames(w.who)) : ''}</footer></article>`;
+  const left = [m.outils?.includes('plan') && w.items.length ? drawBoard(w) : '', m.outils?.includes('impacts') && w.hits.length ? drawHits(w) + `<p style="margin-top:8px">${readHits(w)}</p>` : '', notes.some(n => n.t.trim()) ? `<ol style="margin-top:14px">${notes.map(n => `<li>${esc(n.t) || '…'}</li>`).join('')}</ol>` : '', m.outils?.includes('cartes') && cards.length ? `<ol>${cards.map(c => `<li><b>${esc(c.t)}</b>${m.cartes.minutes ? ` (${c.m} min)` : ''}${c.d.trim() ? '<br>' + esc(c.d) : ''}</li>`).join('')}</ol>` : ''].join('');
+  const dl = [...(m.champs || []).filter(c => w.f[c[0]].trim() && w.f[c[0]].trim() !== title(w)).map(c => [c[1], w.f[c[0]]]), ...(!w.noTry && w.plus.trim() ? [['À l’essai, ça marche', w.plus]] : []), ...(w.change.trim() ? [['Ce que j’ai amélioré', w.change]] : []), ...(w.suite ? [['La réponse du professeur', w.suite + (w.suiteMot.trim() ? '\n' + w.suiteMot.trim() : '')]] : []), ...(w.forts.length || w.mot.trim() ? [['Ce qu’il a apprécié', [w.forts.join(' · '), w.mot.trim()].filter(Boolean).join('\n')]] : [])];
+  return `<article class="fiche"><header><p>${ACTIVITES[terrain(w)].nom} · ${m.role}</p><h2 id="ficheT">${esc(title(w))}</h2></header><div class="body">${left ? `<div>${left}</div>` : ''}${dl.length ? `<dl>${dl.map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>` : ''}</div><footer>Créé par ${esc(w.name)}${w.cls ? ' · ' + esc(w.cls) : ''}${!w.noTry && w.who.length ? ' · essayé par ' + esc(joinNames(w.who)) : ''}</footer></article>`;
 }
 function sendable(w) { const s = student(w); return !!s && !classe.test && (s.active || classe.excusedResults === true); }
 function finished(w) {
-  hero(w.name + ' a terminé', 'Montre sa fiche à la classe, puis dis-lui ce que tu as apprécié.', mission(w).act, true);
-  main.innerHTML = `${fiche(w)}<section class="noshow"><h2>Ce que tu valorises</h2><p class="soft" style="margin:4px 0 12px">Trois points forts au maximum.</p><div class="row">${FORTS.map(f => `<button data-fort="${f}" aria-pressed="${w.forts.includes(f)}">${f}</button>`).join('')}</div>${area('mot', 'Un mot pour l’élève', 'Ex. : ton échauffement servira à toute la classe jeudi', w.mot)}
+  hero(w.name + ' a terminé', 'Réponds-lui : que fais-tu de son travail ?', mission(w).act, true);
+  main.innerHTML = `${fiche(w)}<section class="noshow"><h2>Ta réponse</h2><p class="soft" style="margin:4px 0 12px">C’est ce qui montre à l’élève que son travail a servi.</p>${answer(w)}</section><section class="noshow"><h2>Ce que tu as apprécié</h2><p class="soft" style="margin:4px 0 12px">Facultatif, trois points forts au maximum.</p><div class="row">${FORTS.map(f => `<button data-fort="${f}" aria-pressed="${w.forts.includes(f)}">${f}</button>`).join('')}</div>${area('mot', 'Un mot pour l’élève', 'Ex. : ton échauffement servira à toute la classe jeudi', w.mot)}
   ${classe && student(w) ? `<p class="box gift" id="sent">${sendable(w) ? 'Le bilan part dans la fiche de l’élève, dans ton carnet.' : 'Le travail est gardé avec la classe dans ton carnet. Le carnet n’accepte pas encore de bilan dans la fiche d’un élève dispensé.'}</p>` : ''}</section>
   <div class="row end noshow"><button data-home>Retour à la liste</button><div class="row"><button data-del>Supprimer</button><button data-reopen>Reprendre le travail</button><button data-print>Imprimer / PDF</button><button class="go" data-show>Montrer en grand</button></div></div>`;
 }
 function report(w) {
   if (!inCarnet || !w.done || !sendable(w)) return;
   const m = mission(w), n = w.noTry ? 0 : w.who.length;
-  Carnet.result(w.sid, `${m.titre} : ${title(w)}`, { badges: [m.role, ...(n ? [`Essayé par ${n} camarade${n > 1 ? 's' : ''}`] : []), ...w.forts],
-    details: [...(m.champs || []).filter(c => w.f[c[0]].trim()).map(c => ({ group: 'Création', label: c[1].slice(0, 80), value: w.f[c[0]].slice(0, 280) })), ...w.cards.filter(c => c.t.trim()).map((c, i) => ({ group: 'Création', label: m.cartes.nom + ' ' + (i + 1), value: (c.t + (c.d ? ' : ' + c.d : '')).slice(0, 280) })), ...(w.change.trim() ? [{ group: 'Démarche', label: 'Amélioration', value: w.change.slice(0, 280) }] : []), ...(w.mot.trim() ? [{ group: 'Professeur', label: 'Avis', value: w.mot }] : [])] });
+  Carnet.result(w.sid, title(w) === m.titre ? m.titre : `${m.titre} : ${title(w)}`, { badges: [m.role, ...(w.suite ? [w.suite === SUITES[3] ? 'Réponse donnée' : w.suite] : []), ...(n ? [`Essayé par ${n} camarade${n > 1 ? 's' : ''}`] : []), ...w.forts],
+    details: [...(w.commande ? [{ group: 'Mission', label: 'Commande', value: w.commande }] : []), ...(live(w) ? [{ group: 'Mission', label: 'Constat', value: `${used(w).length} relevés` }] : []), ...(m.champs || []).filter(c => w.f[c[0]].trim()).map(c => ({ group: 'Création', label: c[1].slice(0, 80), value: w.f[c[0]].slice(0, 280) })), ...w.cards.filter(c => c.t.trim()).map((c, i) => ({ group: 'Création', label: m.cartes.nom + ' ' + (i + 1), value: (c.t + (c.d ? ' : ' + c.d : '')).slice(0, 280) })), ...(w.change.trim() ? [{ group: 'Démarche', label: live(w) ? 'Proposition' : 'Amélioration', value: w.change.slice(0, 280) }] : []), ...(w.suiteMot.trim() ? [{ group: 'Professeur', label: 'Réponse', value: w.suiteMot }] : []), ...(w.mot.trim() ? [{ group: 'Professeur', label: 'Avis', value: w.mot }] : [])] });
 }
 
 /* ---------- Passage sur un autre iPad ---------- */
@@ -236,7 +299,7 @@ const b64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).repla
 const b64raw = u => { let t = ''; for (const c of u) t += String.fromCharCode(c); return btoa(t).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''); };
 const unb64raw = s => Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt());
 const unb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt()));
-const link = w => location.href.split(/[?#]/)[0] + '#m=' + b64(JSON.stringify([w.id, w.mid, w.name, w.cls, w.date, w.adapt, w.f.sport || '']));
+const link = w => location.href.split(/[?#]/)[0] + '#m=' + b64(JSON.stringify([w.id, w.mid, w.name, w.cls, w.date, w.adapt, w.sport, w.commande, w.rdv, w.opts, live(w) ? w.rows.map(x => x.n) : []]));
 function modal(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); }
 function qr(w) {
   modal(`<h2 id="dlgT">La mission de ${esc(w.name)}</h2><p style="margin-top:8px">Scanne ce code avec l’appareil photo de l’iPad de l’élève.</p><canvas id="qrc" aria-label="QR code de la mission"></canvas><p class="soft">Tu peux revenir au carnet et lancer une autre application pour la classe. À la fin, l’élève touche « Rendre au professeur » : rouvre EPS Autrement et scanne son QR code.</p><div class="row end"><button data-copy="${w.id}">Copier le lien</button><button class="go" data-close>Fermer</button></div>`);
@@ -301,7 +364,7 @@ function accept(raw, lostPhoto) {
   const w = clean(raw); if (!w) throw Error('invalide');
   const old = S.works.find(x => x.id === w.id);
   if (old?.done && !confirm('Remplacer la version déjà reçue de ' + old.name + ' ?')) return;
-  if (old) Object.assign(w, { sid: old.sid, name: old.name, cls: old.cls, forts: old.forts, mot: old.mot });
+  if (old) Object.assign(w, { sid: old.sid, name: old.name, cls: old.cls, forts: old.forts, mot: old.mot, suite: w.suite || old.suite, suiteMot: w.suiteMot || old.suiteMot });
   else { w.forts = []; w.mot = ''; if (classe && !classe.students.some(s => s.id === w.sid)) w.sid = ''; }
   w.done = true; w.step = 3;
   if (old) S.works[S.works.indexOf(old)] = w; else S.works.unshift(w);
@@ -329,10 +392,15 @@ async function takePhoto(file) {
 }
 
 /* ---------- Navigation et actions ---------- */
-function draw() { document.body.classList.toggle('show', showing); view.page === 'work' && cur() ? work() : view.page === 'assign' ? assign() : (view = { page: 'prof' }, prof()); if (showing) main.insertAdjacentHTML('beforeend', '<div class="row end"><span></span><button class="go" data-hide>Fermer la présentation</button></div>'); }
+function draw() { document.body.classList.toggle('show', showing); view.page === 'work' && cur() ? work() : view.page === 'assign' ? assign() : view.page === 'order' ? order() : (view = { page: 'prof' }, prof()); if (showing) main.insertAdjacentHTML('beforeend', '<div class="row end"><span></span><button class="go" data-hide>Fermer la présentation</button></div>'); }
 function go(v) { $('#toast').hidden = true; view = v; sel = -1; undo = []; showing = false; draw(); scrollTo(0, 0); }
 function setStep(w, i) { $('#toast').hidden = true; w.step = i; sel = -1; undo = []; save(); draw(); scrollTo(0, 0); }
 function advance(w, to) {
+  if (live(w)) {
+    const why = to > 0 && !filled(w) ? [MISSING(w), 0] : to > 1 && used(w).length < mission(w).suivi.min ? ['Il te manque des observations : ' + used(w).length + ' sur ' + mission(w).suivi.min + '.', 1] : to > 2 && !w.change.trim() ? ['Propose quelque chose : c’est ta mission.', 2] : null;
+    if (why) { if (w.step !== why[1]) setStep(w, why[1]); toast(why[0]); }
+    return !why;
+  }
   if (to > 0 && !filled(w)) { if (w.step !== 0) setStep(w, 0); toast(MISSING(w)); return false; }
   if (to > 1 && !w.noTry) {
     const why = mission(w).verif && !w.accord ? (mission(w).accord ? 'Vérifie d’abord les accords, puis coche la case.' : 'Montre d’abord ta création au professeur.') : !w.who.length ? 'Indique qui a essayé, ou coche « Pas d’essai possible ».' : !(w.plus.trim() || w.moins.trim()) ? 'Note ce que l’essai t’a appris.' : '';
@@ -340,8 +408,12 @@ function advance(w, to) {
   }
   return true;
 }
-function start(who, mid) {
-  const m = MISSIONS.get(mid), w = clean({ id: uid(), sid: who.sid, name: who.name, cls: who.cls, mid, f: m.journal && S.sport ? { sport: ACTIVITES[S.sport].nom } : {}, date: classe?.date || today(), adapt: who.adapt, cards: Array.from({ length: m.cartes?.depart || 0 }, () => ({ m: 2 })) });
+function blank(mid, sport) {
+  const m = MISSIONS.get(mid), v = m?.suivi, g = v?.groupes && classe?.groups?.length ? classe.groups.slice(0, 14).map(x => x.name) : null;
+  return { cards: Array.from({ length: m?.cartes?.depart || 0 }, () => ({ m: 2 })), rows: v ? (g || Array.from({ length: v.depart }, (_, i) => v.groupes ? 'Groupe ' + (i + 1) : '')).map(n => ({ n, s: -1 })) : [], f: m?.journal ? { sport: ACTIVITES[sport]?.nom } : {} };
+}
+function start(who, mid, more = {}) {
+  const w = clean({ id: uid(), sid: who.sid, name: who.name, cls: who.cls, mid, date: classe?.date || today(), adapt: who.adapt, sport: S.act, ...blank(mid, S.act), ...more });
   S.works.unshift(w); save(); view = { page: 'prof' }; draw(); scrollTo(0, 0);
   modal(`<h2 id="dlgT">Où travaille ${esc(w.name)} ?</h2><p style="margin:10px 0 18px">${inCarnet ? 'Sur un autre iPad de préférence : ici, ton carnet reste accessible à l’élève.' : 'Il peut utiliser un autre iPad, ou celui-ci.'}</p><div class="row"><button class="go" data-qr="${w.id}">Sur un autre iPad (QR code)</button><button data-open="${w.id}">Sur cet iPad</button><button data-close>Plus tard</button></div>`);
 }
@@ -357,9 +429,14 @@ document.addEventListener('click', e => {
   if (has('cls')) { S.classe = d.cls; const n = $('#nom').value; save(); draw(); $('#nom').value = n; return main.querySelector('[data-cls][aria-pressed=true]').focus(); }
   if (has('new')) { const n = $('#nom').value.trim(); if (!n) { toast('Écris d’abord le prénom.'); return $('#nom').focus(); } return go({ page: 'assign', who: { sid: '', name: n, cls: S.classe, adapt: [] } }); }
   if (has('pick')) { const s = classe.students.find(x => x.id === d.pick); return go({ page: 'assign', who: { sid: s.id, name: s.name, cls: classe.class.name, adapt: [] } }); }
-  if (has('act')) { S.act = d.act; if (d.act !== 'reporter') S.sport = d.act; save(); draw(); return main.querySelector('[data-act][aria-pressed=true]').focus(); }
+  if (has('act')) { S.act = d.act; save(); draw(); return main.querySelector('[data-act][aria-pressed=true]').focus(); }
   if (has('adapt')) { const a = view.who.adapt; view.who.adapt = a.includes(d.adapt) ? a.filter(x => x !== d.adapt) : [...a, d.adapt]; return b.setAttribute('aria-pressed', String(!a.includes(d.adapt))); }
-  if (has('give')) return start(view.who, d.give);
+  if (has('fam')) { S.fam = d.fam; save(); draw(); return main.querySelector('[data-fam][aria-pressed=true]').focus(); }
+  if (has('give')) return MISSIONS.get(d.give).commande ? go({ page: 'order', who: view.who, mid: d.give, cmd: '', rdv: RDV[1] }) : start(view.who, d.give);
+  if (has('free')) { const o = famMissions().map(m => m.id); return start(view.who, o[0], { opts: o }); }
+  if (has('backAssign')) return go({ page: 'assign', who: view.who });
+  if (has('cmd') || has('rdv')) { if (has('cmd')) view.cmd = d.cmd; else { view.rdv = d.rdv; view.cmd = $('#cmd').value; } return order(); }
+  if (has('send')) { const c = $('#cmd').value.trim(); if (!c) { toast('Dis-lui ce dont tu as besoin.'); return $('#cmd').focus(); } return start(view.who, view.mid, { commande: c, rdv: view.rdv }); }
   if (has('hide')) { showing = false; draw(); return scrollTo(0, 0); }
   if (!w) return;
   if (has('step')) { const to = +d.step; if (to <= w.step || advance(w, to)) setStep(w, to); }
@@ -372,6 +449,12 @@ document.addEventListener('click', e => {
   else if (has('sendFile')) giveBack(w);
   else if (has('reopen')) { w.done = false; setStep(w, 2); }
   else if (has('del')) { if (confirm('Supprimer définitivement cette création de ' + w.name + ' ?')) { S.works = S.works.filter(x => x !== w); save(); go({ page: 'prof' }); } }
+  else if (has('take')) { Object.assign(w, clean({ ...w, mid: d.take, opts: [], step: 0, ...blank(d.take, w.sport) })); save(); draw(); scrollTo(0, 0); }
+  else if (has('suite')) { w.suite = w.suite === d.suite ? '' : d.suite; const mot = w.suiteMot; if (w.done && !solo) { finished(w); report(w); } else work(); w.suiteMot = mot; save(); main.querySelector(`[data-suite="${d.suite}"]`).focus({ preventScroll: true }); }
+  else if (has('rs')) { const [i, k] = d.rs.split(',').map(Number); w.rows[i].s = w.rows[i].s === k ? -1 : k; save(); repaintRows(w, `[data-rs="${d.rs}"]`); }
+  else if (has('radd')) { w.rows.push({ n: '', s: -1, t: '' }); save(); repaintRows(w, `#r${mission(w).suivi.anonyme ? 't' : 'n'}${w.rows.length - 1}`); }
+  else if (has('rname')) { const e = w.rows.find(x => !x.n.trim() && !x.t.trim()); if (e) e.n = d.rname; else if (w.rows.length < 14) w.rows.push({ n: d.rname, s: -1, t: '' }); save(); repaintRows(w); }
+  else if (has('rdel')) { const x = w.rows[+d.rdel]; if ((x.t.trim() || x.s >= 0) && !confirm('Retirer cette ligne ?')) return; w.rows.splice(+d.rdel, 1); save(); repaintRows(w); }
   else if (has('fort')) { const on = w.forts.includes(d.fort); if (!on && w.forts.length === 3) return toast('Trois points forts au maximum.'); w.forts = on ? w.forts.filter(x => x !== d.fort) : [...w.forts, d.fort]; b.setAttribute('aria-pressed', String(!on)); main.querySelector('.fiche').outerHTML = fiche(w); report(w); save(); }
   else if (has('who')) { const on = w.who.includes(d.who); w.who = on ? w.who.filter(x => x !== d.who) : [...w.who, d.who]; b.setAttribute('aria-pressed', String(!on)); save(); }
   else if (has('tool')) { tool = d.tool; sel = -1; repaint('plan'); main.querySelector(`[data-tool=${tool}]`).focus(); }
@@ -387,7 +470,8 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset, w = cur(); if (!w) return;
-  if (d.k) { d.k.startsWith('f.') ? w.f[d.k.slice(2)] = t.value : w[d.k] = t.value; if (d.k === 'titre') { $('#ficheT').textContent = title(w); main.querySelector('.cues').innerHTML = cues(w); } if (d.k === 'mot') report(w); }
+  if (d.k) { d.k.startsWith('f.') ? w.f[d.k.slice(2)] = t.value : w[d.k] = t.value; if (d.k === 'titre') { $('#ficheT').textContent = title(w); main.querySelector('.cues').innerHTML = cues(w); } if (d.k === 'mot' || d.k === 'suiteMot') report(w); }
+  else if (d.r) { const [i, k] = d.r.split(','); w.rows[i][k] = t.value; $('#radar').innerHTML = readRows(w); }
   else if (d.n) w.items[d.n].t = t.value;
   else if (d.c) { const [i, k] = d.c.split(','); w.cards[i][k] = t.value; }
   else if ('whoText' in d) w.who = t.value.split(/,|;|\bet\b/).map(x => x.trim()).filter(Boolean);
@@ -445,9 +529,9 @@ main.addEventListener('pointerup', drop); main.addEventListener('pointercancel',
 function openLink() {
   if (inCarnet || !location.hash.startsWith('#m=')) return false;
   try {
-    const [id, mid, name, cls, date, adapt, sport] = JSON.parse(unb64(location.hash.slice(3)));
+    const [id, mid, name, cls, date, adapt, sport, commande, rdv, opts, rows] = JSON.parse(unb64(location.hash.slice(3)));
     let w = S.works.find(x => x.id === id);
-    if (!w) { const m = MISSIONS.get(mid); w = clean({ id, mid, name, cls, date, adapt, f: { sport }, cards: Array.from({ length: m?.cartes?.depart || 0 }, () => ({ m: 2 })) }); if (!w) throw 0; S.works.unshift(w); }
+    if (!w) { w = clean({ id, mid, name, cls, date, adapt, sport, commande, rdv, opts, ...blank(mid, sport), ...(rows?.length ? { rows: rows.map(n => ({ n, s: -1 })) } : {}) }); if (!w) throw 0; S.works.unshift(w); }
     solo = w.id; view = { page: 'work', id: w.id }; save(); return true;
   } catch { net('Ce lien de mission est incomplet. Scanne à nouveau le QR code.', true); return false; }
 }
@@ -459,7 +543,7 @@ if (inCarnet) {
   Carnet.onClose(() => persist());
   Carnet.start(c => {
     load(c.state); classe = c;
-    const a = Object.keys(ACTIVITES).find(k => String(c.activity || '').toLowerCase().includes(ACTIVITES[k].nom.toLowerCase())); if (a) { S.act = a; if (a !== 'reporter') S.sport = a; }
+    const a = SPORTS.find(k => String(c.activity || '').toLowerCase().includes(ACTIVITES[k].nom.toLowerCase())); if (a) S.act = a;
     net(`Connecté au carnet · ${c.class.name} · ${frDate(c.date)}`); draw();
   }).catch(e => { net('Le carnet ne répond pas. Ferme puis rouvre l’application. ' + e.message, true); main.innerHTML = ''; });
 } else {

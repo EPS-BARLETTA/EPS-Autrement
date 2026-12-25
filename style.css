@@ -68,3 +68,9 @@ dialog canvas{display:block;width:min(100%,50dvh);margin:14px auto;image-renderi
 .une .cols{columns:2 300px;column-gap:32px;font-size:18px;margin-bottom:18px;overflow-wrap:anywhere}.une .cols p{white-space:pre-wrap}.qa{break-inside:avoid;margin-bottom:16px}.qa b{color:var(--field)}
 .une blockquote{margin:0 0 20px;padding:18px 22px;background:var(--pane);font:700 30px/1.15 "Barlow Condensed","Arial Narrow",sans-serif;overflow-wrap:anywhere}.une cite{display:block;margin-top:8px;font:600 17px/1.4 Barlow,sans-serif}
 body.show .une .cols{font-size:24px}body.show .une .chapo{font-size:27px}
+/* Trois familles, commande et suivi en direct */
+.fams{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:20px 0 12px}.fams button{display:block;text-align:left;padding:14px 16px;min-height:104px}.fams b{display:block;font:700 24px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;margin-bottom:6px}.fams span{font-weight:500;line-height:1.35;display:block}
+.cmd{font:700 27px/1.15 "Barlow Condensed","Arial Narrow",sans-serif!important;margin:4px 0 6px;overflow-wrap:anywhere}.go3 li{margin-bottom:12px;font-size:19px}
+.card header input{flex:1;font-weight:700}.states{margin-bottom:10px;gap:8px}.states button{flex:1 1 130px;padding:6px 10px}.states .s0[aria-pressed=true]{background:var(--ok);border-color:var(--ok)}.states .s1[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:var(--ink)}.states .s2[aria-pressed=true]{background:var(--coral);border-color:var(--coral)}
+.found{list-style:none;padding:0;margin:14px 0 0;font-size:18px}.found li{padding:10px 0;border-top:2px solid var(--line);overflow-wrap:anywhere}.st{font-weight:700}.st.s0{color:var(--ok)}.st.s1{color:#7a5a00}.st.s2{color:var(--coral)}
+@media(max-width:760px){.fams{grid-template-columns:1fr}.fams button{min-height:0}}

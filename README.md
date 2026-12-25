@@ -32,7 +32,11 @@ GitHub → Settings → Pages → Deploy from a branch → `main`, dossier `/ (r
 
 Dans le carnet : Applications → Connecter une application, coller l'adresse, autoriser les prénoms et la caméra.
 
-## Ajouter ou modifier une mission
+## Écrire ses missions dans l'application
+
+Accueil → Mes missions. Elles sont enregistrées dans l'iPad et avec chaque classe ouverte dans le carnet. « Partager mes missions » crée un fichier à ouvrir sur un autre iPad avec « Recevoir un fichier ».
+
+## Modifier les missions d'origine
 
 Tout est dans `missions.js`, y compris les commandes proposées par sport (`COMMANDES`). Copier un bloc et lui donner un nouvel `id`. Ne pas réutiliser un ancien `id` : des travaux enregistrés s'en servent. Après une modification, augmenter le numéro de `CACHE` dans `sw.js`.
 

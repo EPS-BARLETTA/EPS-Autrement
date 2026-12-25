@@ -5,9 +5,9 @@ const main = $('#main'), dlg = $('#dlg');
 const KEY = 'eps-autrement-v2', FORMAT = 'eps-autrement-1', inCarnet = !!(window.Carnet && Carnet.embedded);
 const CLASSES = ['6e', '4e', '2de', '2de A', '1re', 'Term ABCDE', 'Term FGHI'];
 const MISSIONS = new Map(Object.entries(ACTIVITES).flatMap(([a, x]) => x.missions.map(m => [m.id, { ...m, act: a }])));
-const mission = w => MISSIONS.get(w.mid), act = w => ACTIVITES[mission(w).act];
+const mission = w => w.def ? expand(w.def) : MISSIONS.get(w.mid), act = w => ACTIVITES[w.def ? w.sport : mission(w).act];
 const SPORTS = Object.keys(ACTIVITES).filter(k => k !== 'reporter' && k !== 'assistant');
-const FAMILLES = { assistant: ['Aider la séance', 'Il rend un vrai service pendant le cours, sur ta commande.'], creer: ['Créer pour la classe', 'Il fabrique quelque chose que la classe essaie.'], reporter: ['Raconter', 'Il devient jeune reporter de la séance.'] };
+const FAMILLES = { assistant: ['Aider la séance', 'Il rend un vrai service pendant le cours, sur ta commande.'], creer: ['Créer pour la classe', 'Il fabrique quelque chose que la classe essaie.'], reporter: ['Raconter', 'Il devient jeune reporter de la séance.'], perso: ['Mes missions', 'Tes propres idées, écrites en deux minutes.'] };
 const terrain = w => SPORTS.includes(mission(w).act) ? mission(w).act : w.sport, live = w => !!mission(w).suivi;
 const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
 const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-') };
@@ -15,19 +15,45 @@ const frDate = d => d.split('-').reverse().join('/');
 const str = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
 
 /* ---------- Données ---------- */
-let S = { v: 2, act: 'escalade', fam: 'assistant', classe: '4e', works: [] };
+let S = { v: 2, act: 'escalade', fam: 'assistant', classe: '4e', works: [], custom: [] };
 let classe = null;                       // contexte reçu du carnet
 let view = { page: 'prof' }, tool = 'num', sel = -1, undo = [], outcome = 'g', solo = null, showing = false;
 
 const num = (x, a, b) => Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : a;
+/* Missions écrites par le professeur. Les caractères qui feraient du code sont remplacés : ces textes sont affichés tels quels. */
+const OUTILS = { textes: 'Répondre à des questions', plan: 'Dessiner sur le terrain', cartes: 'Ranger des étapes' };
+const plain = (x, n) => str(x, n).replace(/&/g, 'et').replace(/</g, '‹').replace(/>/g, '›').replace(/"/g, '”').replace(/'/g, '’').trim();
+function cleanDef(d) {
+  if (!d || !/^moi-[a-f0-9]{16}$/.test(d.id)) return null;
+  const t = Number.isFinite(d.t) ? d.t : 0; if (d.del === true) return { id: d.id, t, del: true };
+  const arr = (x, n, k) => (Array.isArray(x) ? x : []).map(v => plain(v, k)).filter(Boolean).slice(0, n);
+  const q = arr(d.questions, 4, 120), outils = Object.keys(OUTILS).filter(o => Array.isArray(d.outils) && d.outils.includes(o) && (o !== 'textes' || q.length));
+  const out = { id: d.id, t, titre: plain(d.titre, 60), role: plain(d.role, 40) || 'Mission spéciale', cadeau: plain(d.cadeau, 140), brief: arr(d.brief, 3, 140), outils, questions: outils.includes('textes') ? q : [], essai: plain(d.essai, 160), sport: SPORTS.includes(d.sport) ? d.sport : 'tous', verif: d.verif === true };
+  return out.titre && out.cadeau && out.brief.length && outils.length ? out : null;
+}
+const expanded = new WeakMap();
+function expand(d) {
+  if (!expanded.has(d)) expanded.set(d, { ...d, act: 'perso', palette: ['num', 'a', 'b', 'cible', 'plot', 'objet', 'fleche', 'passe'], aideNum: 'Ce qu’il faut savoir ici',
+    champs: d.questions.map((q, i) => ['q' + (i + 1), q, 'Ta réponse', 3]), cartes: { nom: 'Étape', titre: 'L’étape', exT: 'Donne-lui un nom', detail: 'Ce qu’il faut faire', exD: 'Explique simplement', depart: 3 },
+    essai: d.essai || 'Montre ton travail à un ou deux camarades. Qu’ont-ils compris ? Que changeraient-ils ?', lycee: '' });
+  return expanded.get(d);
+}
+const LIB = 'eps-autrement-missions';
+/* La bibliothèque est commune aux classes de cet iPad : la version la plus récente de chaque mission gagne. */
+function mergeLib(list) { for (const raw of Array.isArray(list) ? list.slice(0, 80) : []) { const d = cleanDef(raw); if (!d) continue; const i = S.custom.findIndex(x => x.id === d.id); if (i < 0) S.custom.push(d); else if (d.t > S.custom[i].t) S.custom[i] = d; } }
+function readLib() { try { mergeLib(JSON.parse(localStorage.getItem(LIB))); } catch { } }
+function saveLib() { try { localStorage.setItem(LIB, JSON.stringify(S.custom)); } catch { } save(); }
+const mine = () => S.custom.filter(d => !d.del);
+
 /* Tout ce qui vient d'un fichier, d'un lien ou d'une sauvegarde est vérifié ici. */
 function clean(w) {
-  if (!w || !MISSIONS.has(w.mid) || !/^[a-f0-9]{16}$/.test(w.id)) return null;
-  const m = MISSIONS.get(w.mid), KIND = ['num', 'a', 'b', 'cible', 'plot', 'objet', 'fleche', 'passe'];
+  const def = w?.def ? cleanDef(w.def) : null; if (def?.del || w?.def && !def) return null;
+  if (!w || !def && !MISSIONS.has(w.mid) || !/^[a-f0-9]{16}$/.test(w.id)) return null;
+  const m = def ? expand(def) : MISSIONS.get(w.mid), KIND = ['num', 'a', 'b', 'cible', 'plot', 'objet', 'fleche', 'passe'];
   const list = (x, n) => Array.isArray(x) ? x.slice(0, n) : [];
   const photo = w.photo && typeof w.photo.src === 'string' && w.photo.src.length < 200000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(w.photo.src) ? { src: w.photo.src, h: num(w.photo.h, 200, 900) } : null;
   return {
-    id: w.id, sid: str(w.sid, 80), name: str(w.name, 40) || 'Élève', cls: str(w.cls, 40), mid: w.mid,
+    id: w.id, sid: str(w.sid, 80), name: str(w.name, 40) || 'Élève', cls: str(w.cls, 40), mid: def ? def.id : w.mid, ...(def ? { def } : {}),
     date: /^\d{4}-\d{2}-\d{2}$/.test(w.date) ? w.date : today(), step: num(w.step | 0, 0, 3), done: w.done === true,
     adapt: list(w.adapt, 3).filter(k => Object.hasOwn(AMENAGEMENTS, k)),
     sport: SPORTS.includes(w.sport) ? w.sport : SPORTS.includes(m.act) ? m.act : 'escalade', opts: list(w.opts, 6).filter(k => MISSIONS.has(k)),
@@ -44,7 +70,8 @@ function clean(w) {
 }
 function load(raw) {
   if (!raw || !Array.isArray(raw.works)) return;
-  S = { v: 2, act: SPORTS.includes(raw.act) ? raw.act : 'escalade', fam: Object.hasOwn(FAMILLES, raw.fam) ? raw.fam : 'assistant', classe: str(raw.classe, 40) || '4e', works: raw.works.map(clean).filter(Boolean) };
+  S = { v: 2, act: SPORTS.includes(raw.act) ? raw.act : 'escalade', fam: Object.hasOwn(FAMILLES, raw.fam) ? raw.fam : 'assistant', classe: str(raw.classe, 40) || '4e', works: raw.works.map(clean).filter(Boolean), custom: [] };
+  mergeLib(raw.custom);
 }
 let timer = 0, saving = Promise.resolve();
 function persist() {
@@ -144,15 +171,37 @@ function prof() {
     <section><details><summary><b>Confier une mission à un autre élève</b></summary><ul class="list">${rest.map(row).join('')}</ul></details></section>`;
   } else who = `<section><h2>À qui confier une mission ?</h2><div class="duo" style="margin-top:4px"><div><label class="t" for="nom">Prénom</label><input type="text" id="nom" maxlength="30" autocomplete="off" placeholder="Prénom seulement"></div><div><span class="t">Classe</span><div class="row">${CLASSES.map(c => `<button data-cls="${c}" aria-pressed="${c === S.classe}">${c}</button>`).join('')}</div></div></div><button class="go" data-new style="margin-top:18px">Choisir une mission</button><p class="soft" style="margin-top:14px">Avec ton carnet, les dispensés de l’appel arrivent ici tout seuls.</p></section>`;
   const shown = classe ? S.works.filter(w => !(w.date === d && classe.students.some(s => s.id === w.sid))) : S.works;
-  main.innerHTML = who + `<section><h2>${classe ? 'Créations des séances passées' : 'Les créations'}</h2><p class="soft" style="margin-top:4px">Elles peuvent resservir : un échauffement, un jeu ou un guide se partage avec toute la classe.</p><ul class="list">${shown.map(workRow).join('') || '<li class="soft">Rien pour le moment.</li>'}</ul><div class="row" style="margin-top:14px"><button class="go" data-scan>Scanner le QR code d’un élève</button><label class="file">Recevoir un fichier<input type="file" id="recv" accept=".json,application/json"></label></div></section>`;
+  const wait = S.works.filter(w => !w.done).length;
+  main.innerHTML = `<section class="back"><div><h2>Récupérer un travail</h2><p>${wait ? wait + (wait > 1 ? ' missions en cours. ' : ' mission en cours. ') : ''}L’élève touche « Rendre au professeur » sur son iPad, tu scannes son écran.</p></div><div class="row"><button class="go" data-scan>Scanner son QR code</button><label class="file">Recevoir un fichier<input type="file" id="recv" accept=".json,application/json"></label></div></section>` + who + `<section><h2>${classe ? 'Créations des séances passées' : 'Les créations'}</h2><p class="soft" style="margin-top:4px">Elles peuvent resservir : un échauffement, un jeu ou un guide se partage avec toute la classe.</p><ul class="list">${shown.map(workRow).join('') || '<li class="soft">Rien pour le moment.</li>'}</ul></section><section><h2>Mes missions</h2><p class="soft" style="margin:4px 0 14px">${mine().length ? mine().length + (mine().length > 1 ? ' missions écrites' : ' mission écrite') + ' par toi.' : 'Écris tes propres missions, pour tes élèves et ta façon de faire cours.'}</p><button data-lib>${mine().length ? 'Voir et modifier' : 'Écrire une mission'}</button></section>`;
+}
+function customList(give) {
+  const l = mine().filter(d => !give || d.sport === 'tous' || d.sport === S.act);
+  return l.map(d => `<article class="miss"><p class="role">${d.role} · ${d.sport === 'tous' ? 'tous les sports' : ACTIVITES[d.sport].nom}</p><h3>${d.titre}</h3><p class="soft">${d.cadeau}</p><div class="row">${give ? `<button class="go" data-give="${d.id}">Confier</button>` : ''}<button data-edit="${d.id}">Modifier</button>${give ? '' : `<button data-dropm="${d.id}">Supprimer</button>`}</div></article>`).join('') + `<div class="miss"><h3>${l.length ? 'Une nouvelle idée ?' : 'Ta première mission'}</h3><p class="soft">Un but, une à trois consignes, un outil. C’est tout.</p><button class="${l.length ? '' : 'go'}" data-edit="">Écrire une mission</button></div>`;
+}
+function lib() {
+  hero('Mes missions', 'Elles s’ajoutent à celles de l’application, pour toutes tes classes.', S.act, true);
+  main.innerHTML = `<section>${customList(false)}</section><div class="row end"><button data-home>Retour</button>${mine().length ? '<button data-share>Partager mes missions (fichier)</button>' : ''}</div>`;
+}
+const box = (k, label, ph, val, max) => `<label class="t" for="e-${k}">${label}</label><input type="text" id="e-${k}" data-e="${k}" maxlength="${max}" placeholder="${esc(ph)}" value="${esc(val || '')}">`;
+function edit() {
+  const d = view.draft, on = o => d.outils.includes(o);
+  hero(d.t ? 'Modifier ma mission' : 'Une nouvelle mission', 'Sans cet élève, qu’est-ce qui manquerait à la séance ?', S.act, true);
+  main.innerHTML = `<div class="duo"><div><h2>L’idée</h2>${box('titre', 'Titre', 'Ex. : Le gardien du temps de jeu', d.titre, 60)}${box('role', 'Son rôle', 'Ex. : Organisateur', d.role, 40)}${box('cadeau', 'À quoi ça sert pour la classe ?', 'Ex. : tout le monde joue autant', d.cadeau, 140)}
+  <h2 style="margin-top:32px">Ce qu’il fait</h2>${[0, 1, 2].map(i => box('brief.' + i, 'Consigne ' + (i + 1) + (i ? ' (facultatif)' : ''), ['Ex. : repère qui attend le plus longtemps', 'Ex. : propose une rotation plus juste', 'Ex. : vérifie qu’elle fonctionne'][i], d.brief[i], 140)).join('')}</div>
+  <div><h2>Avec quoi il travaille</h2><p class="soft" style="margin:6px 0 10px">Un ou plusieurs outils.</p><div class="row">${Object.entries(OUTILS).map(([k, t]) => `<button data-etool="${k}" aria-pressed="${on(k)}">${t}</button>`).join('')}</div>
+  ${on('textes') ? [0, 1, 2, 3].map(i => box('questions.' + i, 'Question ' + (i + 1) + (i ? ' (facultatif)' : ''), ['Ex. : Qu’as-tu vu de surprenant ?', 'Ex. : Que proposes-tu ?', '', ''][i], d.questions[i], 120)).join('') : ''}
+  <h2 style="margin-top:32px">L’essai avec la classe</h2>${box('essai', 'Ce que ses camarades essaient (facultatif)', 'Ex. : la nouvelle rotation pendant deux matchs', d.essai, 160)}
+  <label class="checkline" style="margin-top:12px"><input type="checkbox" data-verif ${d.verif ? 'checked' : ''}><span>Je veux voir son travail avant l’essai</span></label>
+  <span class="t">Pour quel sport ?</span><div class="row">${[['tous', 'Tous'], ...SPORTS.map(k => [k, ACTIVITES[k].nom])].map(([k, t]) => `<button data-esport="${k}" aria-pressed="${d.sport === k}">${t}</button>`).join('')}</div></div></div>
+  <div class="row end"><button data-cancel-edit>Annuler</button><button class="go" data-save-mission>Enregistrer la mission</button></div>`;
 }
 const famMissions = () => ACTIVITES[S.fam === 'creer' ? S.act : S.fam].missions;
 function assign() {
   const p = view.who; hero('Une mission pour ' + p.name, 'Quelle place veux-tu lui donner aujourd’hui ?', S.fam === 'reporter' ? 'reporter' : S.act, true);
   main.innerHTML = `<div class="row" role="group" aria-label="Activité">${SPORTS.map(k => `<button data-act="${k}" aria-pressed="${k === S.act}">${ACTIVITES[k].nom}</button>`).join('')}</div>
   <div class="fams" role="group" aria-label="Type de mission">${Object.entries(FAMILLES).map(([k, x]) => `<button data-fam="${k}" aria-pressed="${k === S.fam}"><b>${x[0]}</b><span>${x[1]}</span></button>`).join('')}</div>
-  <section style="margin-top:8px">${famMissions().map(m => `<article class="miss"><p class="role">${m.role}</p><h3>${m.titre}</h3><p class="soft">${m.cadeau}${m.classe ? `<br><b>Pour la classe :</b> ${m.classe}` : ''}</p><button class="go" data-give="${m.id}">${m.commande ? 'Passer commande' : 'Confier'}</button></article>`).join('')}
-  ${S.fam === 'assistant' ? '' : `<div class="miss"><h3>Il choisit lui-même</h3><p class="soft">Il découvre ces trois missions sur son iPad et prend celle qui lui parle.</p><button data-free>Le laisser choisir</button></div>`}</section>
+  <section style="margin-top:8px">${S.fam === 'perso' ? customList(true) : famMissions().map(m => `<article class="miss"><p class="role">${m.role}</p><h3>${m.titre}</h3><p class="soft">${m.cadeau}${m.classe ? `<br><b>Pour la classe :</b> ${m.classe}` : ''}</p><button class="go" data-give="${m.id}">${m.commande ? 'Passer commande' : 'Confier'}</button></article>`).join('')}
+  ${S.fam === 'assistant' || S.fam === 'perso' ? '' : `<div class="miss"><h3>Il choisit lui-même</h3><p class="soft">Il découvre ces trois missions sur son iPad et prend celle qui lui parle.</p><button data-free>Le laisser choisir</button></div>`}</section>
   <section><h2>Un aménagement ?</h2><p class="soft" style="margin:4px 0 12px">Facultatif. Il adapte les conseils. N’indique jamais de motif médical.</p><div class="row">${Object.entries(AMENAGEMENTS).map(([k, x]) => `<button data-adapt="${k}" aria-pressed="${p.adapt.includes(k)}">${x[0]}</button>`).join('')}</div></section>
   <div class="row end"><button data-home>Retour</button></div>`;
 }
@@ -245,7 +294,7 @@ function work() {
   const next = t => `<div class="row end noshow">${w.step ? '<button data-prev>Étape précédente</button>' : solo ? '<span></span>' : '<button data-home>Retour professeur</button>'}<button class="go" data-next>${t}</button></div>`;
   const safe = `<p class="box safe"><b>Sécurité.</b> ${act(w).securite}</p>`;
   let html;
-  if (w.step === 0) html = `<div class="duo"><div class="brief"><h2>Ta mission</h2><ol>${m.brief.map(b => `<li>${b}</li>`).join('')}</ol>${w.commande ? `<div class="box press"><b>La commande du professeur</b><p class="cmd">${esc(w.commande)}</p></div>` : ''}${m.aide ? `<div class="box"><b>${m.aide[0]}</b><ul>${m.aide[1].map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${m.charte ? `<div class="box press"><b>Carte de presse EPS</b><p>${esc(w.name)} · ${esc(w.cls)}</p><ul>${CHARTE.map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${tips(w)}${safe}${level(w.cls) === 'lycee' ? `<div class="box"><b>Pour aller plus loin</b><br>${m.lycee}</div>` : ''}</div><div>${toolsUI(w)}</div></div>${next('Ma création est prête')}`;
+  if (w.step === 0) html = `<div class="duo"><div class="brief"><h2>Ta mission</h2><ol>${m.brief.map(b => `<li>${b}</li>`).join('')}</ol>${w.commande ? `<div class="box press"><b>La commande du professeur</b><p class="cmd">${esc(w.commande)}</p></div>` : ''}${m.aide ? `<div class="box"><b>${m.aide[0]}</b><ul>${m.aide[1].map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${m.charte ? `<div class="box press"><b>Carte de presse EPS</b><p>${esc(w.name)} · ${esc(w.cls)}</p><ul>${CHARTE.map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${tips(w)}${safe}${level(w.cls) === 'lycee' && m.lycee ? `<div class="box"><b>Pour aller plus loin</b><br>${m.lycee}</div>` : ''}</div><div>${toolsUI(w)}</div></div>${next('Ma création est prête')}`;
   if (w.step === 1) {
     const people = classe ? classe.students.filter(s => s.active && s.id !== w.sid) : [];
     html = `<div class="duo"><div class="brief"><h2>La classe essaie</h2><p style="margin-top:12px">${m.essai}</p>${tips(w)}${safe}</div><div>
@@ -299,11 +348,17 @@ const b64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).repla
 const b64raw = u => { let t = ''; for (const c of u) t += String.fromCharCode(c); return btoa(t).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''); };
 const unb64raw = s => Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt());
 const unb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt()));
-const link = w => location.href.split(/[?#]/)[0] + '#m=' + b64(JSON.stringify([w.id, w.mid, w.name, w.cls, w.date, w.adapt, w.sport, w.commande, w.rdv, w.opts, live(w) ? w.rows.map(x => x.n) : []]));
+async function link(w) {
+  const base = location.href.split(/[?#]/)[0], data = [w.id, w.mid, w.name, w.cls, w.date, w.adapt, w.sport, w.commande, w.rdv, w.opts, live(w) ? w.rows.map(x => x.n) : []];
+  if (!w.def) return base + '#m=' + b64(JSON.stringify(data));
+  return base + '#z=' + b64raw(await squeeze(new TextEncoder().encode(JSON.stringify([...data, w.def])), CompressionStream));
+}
+let lastLink = '';
 function modal(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); }
-function qr(w) {
+async function qr(w) {
+  try { lastLink = await link(w); } catch { return toast('Cet iPad est trop ancien pour partager une mission écrite par toi. Utilise « Sur cet iPad ».'); }
   modal(`<h2 id="dlgT">La mission de ${esc(w.name)}</h2><p style="margin-top:8px">Scanne ce code avec l’appareil photo de l’iPad de l’élève.</p><canvas id="qrc" aria-label="QR code de la mission"></canvas><p class="soft">Tu peux revenir au carnet et lancer une autre application pour la classe. À la fin, l’élève touche « Rendre au professeur » : rouvre EPS Autrement et scanne son QR code.</p><div class="row end"><button data-copy="${w.id}">Copier le lien</button><button class="go" data-close>Fermer</button></div>`);
-  try { cycleQR($('#qrc'), link(w)); } catch { $('#qrc').replaceWith('QR code indisponible. Copie le lien.'); }
+  try { cycleQR($('#qrc'), lastLink); } catch { $('#qrc').replaceWith('QR code indisponible. Copie le lien.'); }
 }
 /* Retour par QR code : le travail est compressé puis découpé en plusieurs codes qui défilent. */
 const squeeze = async (bytes, S) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new S('deflate-raw'))).arrayBuffer());
@@ -353,13 +408,13 @@ async function scan() {
     }
   } catch (e) { if (live) say(e?.name === 'NotAllowedError' ? 'Caméra refusée. Autorise-la dans les réglages, ou demande le fichier à l’élève.' : 'Lecture impossible ici. Demande le fichier à l’élève par AirDrop.'); }
 }
-async function giveBack(w) {
-  const name = ('EPS-Autrement ' + w.name + ' ' + frDate(w.date).replaceAll('/', '-')).replace(/[^\p{L}\p{N} _-]/gu, '') + '.json', blob = new Blob([JSON.stringify({ format: FORMAT, work: w })], { type: 'application/json' });
-  const file = new File([blob], name, { type: 'application/json' });
-  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return toast('Vérifie que ton professeur l’a bien reçu.'); } } catch (e) { if (e.name === 'AbortError') return toast('Envoi annulé. Ton travail est gardé ici.'); }
+async function sendFile(label, data, done) {
+  const name = label.replace(/[^\p{L}\p{N} _-]/gu, '') + '.json', blob = new Blob([JSON.stringify(data)], { type: 'application/json' }), file = new File([blob], name, { type: 'application/json' });
+  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return toast(done); } } catch (e) { if (e.name === 'AbortError') return toast('Envoi annulé. Rien n’est perdu.'); }
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  toast('Fichier téléchargé. Donne-le à ton professeur.');
+  toast('Fichier téléchargé.');
 }
+function giveBack(w) { w.done = true; save(); return sendFile('EPS-Autrement ' + w.name + ' ' + frDate(w.date).replaceAll('/', '-'), { format: FORMAT, work: w }, 'Vérifie que ton professeur l’a bien reçu.'); }
 function accept(raw, lostPhoto) {
   const w = clean(raw); if (!w) throw Error('invalide');
   const old = S.works.find(x => x.id === w.id);
@@ -374,7 +429,9 @@ function accept(raw, lostPhoto) {
 async function receive(file) {
   try {
     if (file.size > 1e6) throw 0;
-    const d = JSON.parse(await file.text()); if (d?.format !== FORMAT) throw 0;
+    const d = JSON.parse(await file.text());
+    if (d?.format === LIBFORMAT) { const n = mine().length; mergeLib(d.missions); saveLib(); go({ page: 'lib' }); return toast(mine().length - n + ' mission(s) ajoutée(s).'); }
+    if (d?.format !== FORMAT) throw 0;
     accept(d.work);
   } catch { toast('Ce fichier ne vient pas d’EPS Autrement.'); }
 }
@@ -392,8 +449,8 @@ async function takePhoto(file) {
 }
 
 /* ---------- Navigation et actions ---------- */
-function draw() { document.body.classList.toggle('show', showing); view.page === 'work' && cur() ? work() : view.page === 'assign' ? assign() : view.page === 'order' ? order() : (view = { page: 'prof' }, prof()); if (showing) main.insertAdjacentHTML('beforeend', '<div class="row end"><span></span><button class="go" data-hide>Fermer la présentation</button></div>'); }
-function go(v) { $('#toast').hidden = true; view = v; sel = -1; undo = []; showing = false; draw(); scrollTo(0, 0); }
+function draw() { document.body.classList.toggle('show', showing); view.page === 'work' && cur() ? work() : view.page === 'assign' ? assign() : view.page === 'order' ? order() : view.page === 'lib' ? lib() : view.page === 'edit' ? edit() : (view = { page: 'prof' }, prof()); if (showing) main.insertAdjacentHTML('beforeend', '<div class="row end"><span></span><button class="go" data-hide>Fermer la présentation</button></div>'); }
+function go(v) { if (v.page === 'edit') v.first = JSON.stringify(v.draft); $('#toast').hidden = true; view = v; sel = -1; undo = []; showing = false; draw(); scrollTo(0, 0); }
 function setStep(w, i) { $('#toast').hidden = true; w.step = i; sel = -1; undo = []; save(); draw(); scrollTo(0, 0); }
 function advance(w, to) {
   if (live(w)) {
@@ -408,31 +465,51 @@ function advance(w, to) {
   }
   return true;
 }
-function blank(mid, sport) {
-  const m = MISSIONS.get(mid), v = m?.suivi, g = v?.groupes && classe?.groups?.length ? classe.groups.slice(0, 14).map(x => x.name) : null;
+function blank(mid, sport, def) {
+  const m = def ? expand(def) : MISSIONS.get(mid), v = m?.suivi, g = v?.groupes && classe?.groups?.length ? classe.groups.slice(0, 14).map(x => x.name) : null;
   return { cards: Array.from({ length: m?.cartes?.depart || 0 }, () => ({ m: 2 })), rows: v ? (g || Array.from({ length: v.depart }, (_, i) => v.groupes ? 'Groupe ' + (i + 1) : '')).map(n => ({ n, s: -1 })) : [], f: m?.journal ? { sport: ACTIVITES[sport]?.nom } : {} };
 }
 function start(who, mid, more = {}) {
-  const w = clean({ id: uid(), sid: who.sid, name: who.name, cls: who.cls, mid, date: classe?.date || today(), adapt: who.adapt, sport: S.act, ...blank(mid, S.act), ...more });
+  const def = mine().find(d => d.id === mid);
+  const w = clean({ id: uid(), sid: who.sid, name: who.name, cls: who.cls, mid, date: classe?.date || today(), adapt: who.adapt, sport: S.act, ...(def ? { def } : {}), ...blank(mid, S.act, def), ...more });
   S.works.unshift(w); save(); view = { page: 'prof' }; draw(); scrollTo(0, 0);
   modal(`<h2 id="dlgT">Où travaille ${esc(w.name)} ?</h2><p style="margin:10px 0 18px">${inCarnet ? 'Sur un autre iPad de préférence : ici, ton carnet reste accessible à l’élève.' : 'Il peut utiliser un autre iPad, ou celui-ci.'}</p><div class="row"><button class="go" data-qr="${w.id}">Sur un autre iPad (QR code)</button><button data-open="${w.id}">Sur cet iPad</button><button data-close>Plus tard</button></div>`);
 }
+const LIBFORMAT = 'eps-autrement-missions-1';
+const draftOf = d => ({ id: 'moi-' + uid(), t: 0, titre: '', role: '', cadeau: '', brief: [], questions: [], essai: '', outils: ['textes'], sport: 'tous', verif: false, ...(d ? structuredClone(d) : {}) });
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset, w = cur();
   const has = k => k in d;
   if (has('close')) return dlg.close();
   if (has('qr')) return qr(S.works.find(x => x.id === d.qr));
-  if (has('copy')) return navigator.clipboard.writeText(link(S.works.find(x => x.id === d.copy))).then(() => toast('Lien copié.'), () => toast('Copie refusée par le navigateur. Utilise le QR code.'));
+  if (has('copy')) return navigator.clipboard.writeText(lastLink).then(() => { b.textContent = 'Lien copié ✓'; }, () => { b.textContent = 'Copie refusée'; });
   if (has('open')) { if (dlg.open) dlg.close(); return go({ page: 'work', id: d.open }); }
   if (has('home')) return go({ page: 'prof' });
   if (has('scan')) return scan();
+  if (has('lib')) return mine().length ? go({ page: 'lib' }) : go({ page: 'edit', from: { page: 'prof' }, draft: draftOf() });
+  if (has('edit')) return go({ page: 'edit', from: view.page === 'assign' ? { page: 'assign', who: view.who } : { page: 'lib' }, draft: draftOf(mine().find(x => x.id === d.edit)) });
+  if (has('dropm')) { const x = mine().find(y => y.id === d.dropm); if (confirm('Supprimer la mission « ' + x.titre + ' » ? Les travaux déjà faits sont gardés.')) { S.custom[S.custom.indexOf(x)] = { id: x.id, t: Date.now(), del: true }; saveLib(); draw(); } return; }
+  if (has('share')) return sendFile('EPS-Autrement mes missions', { format: LIBFORMAT, missions: mine() }, 'Fichier prêt.');
+  if (view.page === 'edit') {
+    const x = view.draft;
+    if (has('etool')) { x.outils = x.outils.includes(d.etool) ? x.outils.filter(o => o !== d.etool) : [...x.outils, d.etool]; edit(); return main.querySelector(`[data-etool=${d.etool}]`).focus({ preventScroll: true }); }
+    if (has('esport')) { x.sport = d.esport; edit(); return main.querySelector(`[data-esport=${d.esport}]`).focus({ preventScroll: true }); }
+    if (has('cancelEdit')) return JSON.stringify(x) === view.first || confirm('Quitter sans enregistrer cette mission ?') ? go(view.from) : undefined;
+    if (has('saveMission')) {
+      const why = !x.titre.trim() ? ['titre', 'Donne un titre à ta mission.'] : !x.cadeau.trim() ? ['cadeau', 'Dis à quoi elle sert pour la classe.'] : !x.brief.some(b => b?.trim()) ? ['brief.0', 'Écris au moins une consigne.'] : !x.outils.length ? ['', 'Choisis au moins un outil.'] : x.outils.includes('textes') && !x.questions.some(q => q?.trim()) ? ['questions.0', 'Écris au moins une question.'] : null;
+      if (why) { toast(why[1]); if (why[0]) document.getElementById('e-' + why[0]).focus(); return; }
+      const clean = cleanDef({ ...x, t: Date.now() }), i = S.custom.findIndex(y => y.id === x.id); if (i < 0) S.custom.unshift(clean); else S.custom[i] = clean;
+      const back = view.from.page === 'prof' ? { page: 'lib' } : view.from; if (back.page === 'assign') S.fam = 'perso';
+      saveLib(); go(back); return toast('Mission enregistrée.');
+    }
+  }
   if (has('cls')) { S.classe = d.cls; const n = $('#nom').value; save(); draw(); $('#nom').value = n; return main.querySelector('[data-cls][aria-pressed=true]').focus(); }
   if (has('new')) { const n = $('#nom').value.trim(); if (!n) { toast('Écris d’abord le prénom.'); return $('#nom').focus(); } return go({ page: 'assign', who: { sid: '', name: n, cls: S.classe, adapt: [] } }); }
   if (has('pick')) { const s = classe.students.find(x => x.id === d.pick); return go({ page: 'assign', who: { sid: s.id, name: s.name, cls: classe.class.name, adapt: [] } }); }
   if (has('act')) { S.act = d.act; save(); draw(); return main.querySelector('[data-act][aria-pressed=true]').focus(); }
   if (has('adapt')) { const a = view.who.adapt; view.who.adapt = a.includes(d.adapt) ? a.filter(x => x !== d.adapt) : [...a, d.adapt]; return b.setAttribute('aria-pressed', String(!a.includes(d.adapt))); }
   if (has('fam')) { S.fam = d.fam; save(); draw(); return main.querySelector('[data-fam][aria-pressed=true]').focus(); }
-  if (has('give')) return MISSIONS.get(d.give).commande ? go({ page: 'order', who: view.who, mid: d.give, cmd: '', rdv: RDV[1] }) : start(view.who, d.give);
+  if (has('give')) return MISSIONS.get(d.give)?.commande ? go({ page: 'order', who: view.who, mid: d.give, cmd: '', rdv: RDV[1] }) : start(view.who, d.give);
   if (has('free')) { const o = famMissions().map(m => m.id); return start(view.who, o[0], { opts: o }); }
   if (has('backAssign')) return go({ page: 'assign', who: view.who });
   if (has('cmd') || has('rdv')) { if (has('cmd')) view.cmd = d.cmd; else { view.rdv = d.rdv; view.cmd = $('#cmd').value; } return order(); }
@@ -469,7 +546,9 @@ document.addEventListener('click', e => {
   else if (has('min')) { const [i, k] = d.min.split(',').map(Number); w.cards[i].m = num(w.cards[i].m + k, 1, 15); save(); repaint('cartes'); main.querySelector(`[data-min="${d.min}"]`).focus(); }
 });
 document.addEventListener('input', e => {
-  const t = e.target, d = t.dataset, w = cur(); if (!w) return;
+  const t = e.target, d = t.dataset, w = cur();
+  if (d.e && view.page === 'edit') { const [k, i] = d.e.split('.'); if (i) view.draft[k][i] = t.value; else view.draft[k] = t.value; return; }
+  if (!w) return;
   if (d.k) { d.k.startsWith('f.') ? w.f[d.k.slice(2)] = t.value : w[d.k] = t.value; if (d.k === 'titre') { $('#ficheT').textContent = title(w); main.querySelector('.cues').innerHTML = cues(w); } if (d.k === 'mot' || d.k === 'suiteMot') report(w); }
   else if (d.r) { const [i, k] = d.r.split(','); w.rows[i][k] = t.value; $('#radar').innerHTML = readRows(w); }
   else if (d.n) w.items[d.n].t = t.value;
@@ -480,7 +559,8 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target, f = t.files?.[0];
-  if (t.dataset.chk) { cur()[t.dataset.chk] = t.checked; save(); }
+  if ('verif' in t.dataset) view.draft.verif = t.checked;
+  else if (t.dataset.chk) { cur()[t.dataset.chk] = t.checked; save(); }
   else if (t.id === 'photo' && f) { takePhoto(f); t.value = ''; } else if (t.id === 'recv' && f) { receive(f); t.value = ''; }
 });
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
@@ -526,12 +606,12 @@ const drop = () => {
 main.addEventListener('pointerup', drop); main.addEventListener('pointercancel', drop);
 
 /* ---------- Démarrage ---------- */
-function openLink() {
-  if (inCarnet || !location.hash.startsWith('#m=')) return false;
+async function openLink() {
+  const kind = location.hash.slice(0, 3); if (inCarnet || !['#m=', '#z='].includes(kind)) return false;
   try {
-    const [id, mid, name, cls, date, adapt, sport, commande, rdv, opts, rows] = JSON.parse(unb64(location.hash.slice(3)));
+    const [id, mid, name, cls, date, adapt, sport, commande, rdv, opts, rows, def] = JSON.parse(kind === '#m=' ? unb64(location.hash.slice(3)) : new TextDecoder().decode(await squeeze(unb64raw(location.hash.slice(3)), DecompressionStream)));
     let w = S.works.find(x => x.id === id);
-    if (!w) { w = clean({ id, mid, name, cls, date, adapt, sport, commande, rdv, opts, ...blank(mid, sport), ...(rows?.length ? { rows: rows.map(n => ({ n, s: -1 })) } : {}) }); if (!w) throw 0; S.works.unshift(w); }
+    if (!w) { w = clean({ id, mid, name, cls, date, adapt, sport, commande, rdv, opts, ...(def ? { def } : {}), ...blank(mid, sport, def ? cleanDef(def) : null), ...(rows?.length ? { rows: rows.map(n => ({ n, s: -1 })) } : {}) }); if (!w) throw 0; S.works.unshift(w); }
     solo = w.id; view = { page: 'work', id: w.id }; save(); return true;
   } catch { net('Ce lien de mission est incomplet. Scanne à nouveau le QR code.', true); return false; }
 }
@@ -542,7 +622,7 @@ if (inCarnet) {
   Carnet.onStatus(s => net(s.error ? s.text + '. ' + s.error.message : s.text, !!s.error));
   Carnet.onClose(() => persist());
   Carnet.start(c => {
-    load(c.state); classe = c;
+    load(c.state); classe = c; readLib(); saveLib();
     const a = SPORTS.find(k => String(c.activity || '').toLowerCase().includes(ACTIVITES[k].nom.toLowerCase())); if (a) S.act = a;
     net(`Connecté au carnet · ${c.class.name} · ${frDate(c.date)}`); draw();
     // Travaux du jour déjà terminés : leur bilan rejoint la fiche si le carnet ne l'avait pas encore.
@@ -550,7 +630,7 @@ if (inCarnet) {
   }).catch(e => { net('Le carnet ne répond pas. Ferme puis rouvre l’application. ' + e.message, true); main.innerHTML = ''; });
 } else {
   try { load(JSON.parse(localStorage.getItem(KEY))); } catch { }
-  openLink(); draw();
+  readLib(); draw(); openLink().then(ok => ok && draw());
   if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
 })();

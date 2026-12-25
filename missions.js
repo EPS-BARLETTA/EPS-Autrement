@@ -128,7 +128,36 @@ const ACTIVITES = {
         outils: ['plan', 'textes'], palette: ['a', 'b', 'plot', 'objet', 'fleche', 'passe'], verif: true,
         champs: [['nom', 'Le nom de ton jeu', 'Ex. : Le disque brûlant', 1], ['regles', 'Tes règles', '1. …\n2. …\n3. …', 3], ['gagne', 'On gagne quand…', 'Ex. : dix passes sans faire tomber le disque', 1]],
         essai: 'Un petit groupe joue 5 minutes. Tout le monde a-t-il touché le disque ?',
-        lycee: 'Adapte ton jeu pour travailler le démarquage.' }] }
+        lycee: 'Adapte ton jeu pour travailler le démarquage.' }] },
+  // Rubrique valable pour tous les sports. Repères : guide « Devenir reporter » et fiche « Jeune reporter » de l'UNSS.
+  reporter: {
+    nom: 'Jeune reporter',
+    securite: 'Reste en dehors de la zone de pratique. Pose tes questions pendant les pauses, jamais à un élève qui grimpe, assure, porte, pare ou joue.',
+    missions: [
+      { id: 'rep-article', role: 'Jeune reporter', titre: 'La une de la séance', journal: 'article', min: 5, charte: true,
+        cadeau: 'La première page du journal de la classe, avec un vrai article sur la séance.',
+        brief: ['Choisis ton angle : une seule histoire à raconter, pas toute la séance.', 'Observe et note des faits que tu as vus toi-même.', 'Mets le plus important au début, puis raconte.'],
+        aide: ['Des idées d’angle', ['Une progression surprenante', 'Un duo qui s’entraide bien', 'Une technique expliquée simplement', 'Les coulisses : le rangement, la sécurité, l’échauffement']],
+        outils: ['textes'], verif: true, accord: 'Les personnes citées sont d’accord et ont relu leurs paroles. Le professeur a donné son feu vert.',
+        champs: [['sport', 'L’activité', 'Ex. : Escalade', 1], ['angle', 'Mon angle : ce que je veux raconter', 'Ex. : comment on apprend à se faire confiance', 1], ['titre', 'Mon titre', 'Court, vrai, et qui donne envie de lire', 1], ['chapo', 'L’essentiel en deux phrases', 'Qui ? Quoi ? Où ? Quand ?', 3], ['recit', 'Le récit', 'Comment cela s’est passé ? Pourquoi c’est intéressant ? Fais des phrases courtes.', 7, 900], ['citation', 'Une phrase entendue, mot pour mot', 'Ex. : Au début j’avais peur, maintenant je regarde mes pieds', 2], ['auteurcit', 'Qui l’a dite ? (prénom)', 'Ex. : Tom', 1]],
+        essai: 'Fais la conférence de rédaction : lis ton article à deux camarades présents. Tout est-il exact ? Qu’est-ce qu’on ne comprend pas ?',
+        lycee: 'Croise deux points de vue différents sur le même moment.' },
+      { id: 'rep-interview', role: 'Jeune reporter', titre: 'L’interview', journal: 'interview', min: 5, charte: true,
+        cadeau: 'Le portrait d’un camarade, ou du professeur, en trois questions.',
+        brief: ['Choisis une personne et demande-lui si elle est d’accord.', 'Prépare trois questions avant d’aller la voir.', 'Écoute, laisse-la finir, puis note ses mots sans les changer.'],
+        aide: ['Des débuts de questions qui font parler', ['Raconte-moi comment…', 'Qu’est-ce qui a été le plus difficile ?', 'Qu’est-ce qui a changé depuis la première séance ?', 'Quel conseil donnerais-tu à… ?', 'Évite les questions où l’on répond juste oui ou non.']],
+        outils: ['textes'], verif: true, accord: 'La personne interrogée est d’accord et a relu ses réponses. Le professeur a donné son feu vert.',
+        champs: [['sport', 'L’activité', 'Ex. : Badminton', 1], ['qui', 'La personne interrogée (prénom)', 'Ex. : Zoé', 1], ['titre', 'Mon titre : sa phrase la plus forte', 'Ex. : « J’ai arrêté de regarder en bas »', 1], ['q1', 'Question 1', 'Pour faire connaissance', 1], ['r1', 'Sa réponse', 'Mot pour mot', 3], ['q2', 'Question 2', 'Pour comprendre', 1], ['r2', 'Sa réponse', 'Mot pour mot', 3], ['q3', 'Question 3', 'Pour surprendre', 1], ['r3', 'Sa réponse', 'Mot pour mot', 3]],
+        essai: 'Fais relire l’interview à la personne, puis à un camarade. Retrouve-t-on bien sa façon de parler ?',
+        lycee: 'Prépare une question de relance qui part de ce que la personne vient de dire.' },
+      { id: 'rep-radio', role: 'Jeune reporter', titre: 'Le flash info', journal: 'radio', min: 5, charte: true,
+        cadeau: 'Une chronique de 45 secondes, dite devant la classe comme à la radio.',
+        brief: ['Trouve l’information la plus marquante de la séance.', 'Écris comme tu parles, avec des phrases courtes.', 'Entraîne-toi à voix haute : 45 secondes, pas plus.'],
+        aide: ['Les secrets d’une bonne voix', ['Souris : cela s’entend', 'Fais une pause avant l’information importante', 'Articule la dernière syllabe de chaque phrase']],
+        outils: ['textes'], verif: true, accord: 'Les personnes citées sont d’accord. Le professeur a donné son feu vert.',
+        champs: [['sport', 'L’activité', 'Ex. : Ultimate', 1], ['titre', 'Le nom de ta chronique', 'Ex. : Les 45 secondes de Lina', 1], ['accroche', 'L’accroche', 'Ex. : Aujourd’hui, au gymnase, un mur a perdu…', 2], ['info', 'L’information', 'Qui ? Quoi ? Comment ?', 4, 600], ['citation', 'Une phrase entendue, mot pour mot', 'Ex. : On a lâché une main, et ça a marché !', 2], ['auteurcit', 'Qui l’a dite ? (prénom)', 'Ex. : Max', 1], ['chute', 'La chute', 'La phrase qu’on retient', 2]],
+        essai: 'Dis ta chronique à un camarade qui chronomètre. Est-ce clair ? Est-ce trop long ?',
+        lycee: 'Ajoute un chiffre que tu as vérifié et explique ce qu’il montre.' }] }
 };
 /* Aménagements : ils changent les conseils donnés, jamais la valeur du travail. */
 const AMENAGEMENTS = {
@@ -137,3 +166,5 @@ const AMENAGEMENTS = {
   discret: ['Préfère ne pas parler devant la classe', 'Ta fiche parle pour toi. Un camarade ou le professeur peut la présenter.']
 };
 const FORTS = ['Idée originale', 'Observation précise', 'Consignes claires', 'Utile au groupe', 'A su améliorer', 'À l’écoute des autres'];
+/* Charte affichée à chaque reporter. */
+const CHARTE = ['Je raconte ce que j’ai vu ou vérifié.', 'Je demande l’accord avant de citer quelqu’un.', 'Je ne me moque de personne.', 'Je fais relire avant de publier.'];

@@ -2,7 +2,7 @@
 
 Des missions pour les élèves dispensés de pratique. L'élève **crée** quelque chose d'utile, la classe l'**essaie**, il l'**améliore**, puis il le **présente**.
 
-15 missions : escalade, acrosport, badminton, pickleball et ultimate.
+18 missions : escalade, acrosport, badminton, pickleball, ultimate, et une rubrique **Jeune reporter** valable pour tous les sports (article, interview, flash info).
 
 ## Pendant la séance
 
@@ -25,6 +25,10 @@ Dans le carnet : Applications → Connecter une application, coller l'adresse, a
 ## Ajouter ou modifier une mission
 
 Tout est dans `missions.js`. Copier un bloc et lui donner un nouvel `id`. Ne pas réutiliser un ancien `id` : des travaux enregistrés s'en servent. Après une modification, augmenter le numéro de `CACHE` dans `sw.js`.
+
+## Jeune reporter
+
+Les repères viennent du guide « Devenir reporter » (UNSS, partenaire MAIF) et de la fiche « Jeune reporter » du dossier Jeunes officiels de l'UNSS. La rubrique ne délivre aucune certification UNSS. Chaque personne citée donne son accord et relit ses paroles. Aucune photo d'élève n'est demandée. Hors de la classe, demander les autorisations habituelles avant de publier.
 
 ## Données
 

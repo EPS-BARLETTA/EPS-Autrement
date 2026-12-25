@@ -61,3 +61,10 @@ dialog canvas{display:block;width:min(100%,50dvh);margin:14px auto;image-renderi
 @media print{@page{size:A4 landscape;margin:12mm}.hero,.net,.noshow,#toast{display:none!important}main{padding:0}.fiche{break-inside:avoid}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .fiche+section{margin-top:34px}
+/* Jeune reporter */
+.box ul{margin:6px 0 0;padding-left:1.2em}.press{background:var(--sun);border-color:var(--sun)}.press p{font-weight:600}
+.une{border-color:var(--ink);border-radius:6px}.une>header{background:var(--ink);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 24px}
+.une-in{padding:22px 24px 26px}.une h2{font-size:clamp(36px,6.4vw,66px);line-height:1;margin-bottom:14px}.une .chapo{font-size:21px;font-weight:700;line-height:1.4;margin-bottom:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.une .cols{columns:2 300px;column-gap:32px;font-size:18px;margin-bottom:18px;overflow-wrap:anywhere}.une .cols p{white-space:pre-wrap}.qa{break-inside:avoid;margin-bottom:16px}.qa b{color:var(--field)}
+.une blockquote{margin:0 0 20px;padding:18px 22px;background:var(--pane);font:700 30px/1.15 "Barlow Condensed","Arial Narrow",sans-serif;overflow-wrap:anywhere}.une cite{display:block;margin-top:8px;font:600 17px/1.4 Barlow,sans-serif}
+body.show .une .cols{font-size:24px}body.show .une .chapo{font-size:27px}

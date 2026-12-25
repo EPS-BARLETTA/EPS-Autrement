@@ -1,0 +1,457 @@
+'use strict';
+(() => {
+const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
+const main = $('#main'), dlg = $('#dlg');
+const KEY = 'eps-autrement-v2', FORMAT = 'eps-autrement-1', inCarnet = !!(window.Carnet && Carnet.embedded);
+const CLASSES = ['6e', '4e', '2de', '2de A', '1re', 'Term ABCDE', 'Term FGHI'];
+const MISSIONS = new Map(Object.entries(ACTIVITES).flatMap(([a, x]) => x.missions.map(m => [m.id, { ...m, act: a }])));
+const mission = w => MISSIONS.get(w.mid), act = w => ACTIVITES[mission(w).act];
+const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
+const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-') };
+const frDate = d => d.split('-').reverse().join('/');
+const str = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
+
+/* ---------- Données ---------- */
+let S = { v: 2, act: 'escalade', classe: '4e', works: [] };
+let classe = null;                       // contexte reçu du carnet
+let view = { page: 'prof' }, tool = 'num', sel = -1, undo = [], outcome = 'g', solo = null, showing = false;
+
+const num = (x, a, b) => Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : a;
+/* Tout ce qui vient d'un fichier, d'un lien ou d'une sauvegarde est vérifié ici. */
+function clean(w) {
+  if (!w || !MISSIONS.has(w.mid) || !/^[a-f0-9]{16}$/.test(w.id)) return null;
+  const m = MISSIONS.get(w.mid), KIND = ['num', 'a', 'b', 'cible', 'plot', 'objet', 'fleche', 'passe'];
+  const list = (x, n) => Array.isArray(x) ? x.slice(0, n) : [];
+  const photo = w.photo && typeof w.photo.src === 'string' && w.photo.src.length < 200000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(w.photo.src) ? { src: w.photo.src, h: num(w.photo.h, 200, 900) } : null;
+  return {
+    id: w.id, sid: str(w.sid, 80), name: str(w.name, 40) || 'Élève', cls: str(w.cls, 40), mid: w.mid,
+    date: /^\d{4}-\d{2}-\d{2}$/.test(w.date) ? w.date : today(), step: num(w.step | 0, 0, 3), done: w.done === true,
+    adapt: list(w.adapt, 3).filter(k => Object.hasOwn(AMENAGEMENTS, k)),
+    f: Object.fromEntries((m.champs || []).map(c => [c[0], str(w.f?.[c[0]], 600)])),
+    items: list(w.items, 40).filter(i => KIND.includes(i?.k)).map(i => ({ k: i.k, x: num(i.x, 0, 600), y: num(i.y, 0, 900), ...(i.k === 'fleche' || i.k === 'passe' ? { x2: num(i.x2, 0, 600), y2: num(i.y2, 0, 900) } : {}), ...(i.k === 'num' ? { t: str(i.t, 160) } : {}) })),
+    hits: list(w.hits, 60).filter(h => ['g', 'p', 'n'].includes(h?.r)).map(h => ({ x: num(h.x, 0, 600), y: num(h.y, 0, 350), r: h.r })),
+    cards: list(w.cards, 10).map(c => ({ t: str(c?.t, 120), d: str(c?.d, 300), m: num(c?.m, 1, 15) })), photo,
+    accord: w.accord === true, noTry: w.noTry === true, who: list(w.who, 40).map(x => str(x, 40)).filter(Boolean),
+    plus: str(w.plus, 400), moins: str(w.moins, 400), change: str(w.change, 400), titre: str(w.titre, 80),
+    forts: list(w.forts, 3).filter(x => FORTS.includes(x)), mot: str(w.mot, 200)
+  };
+}
+function load(raw) {
+  if (!raw || !Array.isArray(raw.works)) return;
+  S = { v: 2, act: Object.hasOwn(ACTIVITES, raw.act) ? raw.act : 'escalade', classe: str(raw.classe, 40) || '4e', works: raw.works.map(clean).filter(Boolean) };
+}
+let timer = 0, saving = Promise.resolve();
+function persist() {
+  clearTimeout(timer); timer = 0;
+  if (inCarnet) {
+    if (!classe) return saving;
+    const copy = JSON.parse(JSON.stringify(S));
+    saving = saving.catch(() => {}).then(() => Carnet.storage.set(copy)).then(() => net('Travail enregistré dans le carnet'), e => { net('Non enregistré. ' + (/volumineux/.test(e.message) ? 'Retire une ancienne création avec photo.' : e.message), true); throw e; });
+    return saving;
+  }
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { net('Mémoire pleine ou indisponible. Retire une ancienne création avec photo.', true); }
+  return Promise.resolve();
+}
+const save = () => { clearTimeout(timer); timer = setTimeout(() => persist().catch(() => {}), 500); };
+function net(text, bad) { const n = $('#net'); n.hidden = !text; n.classList.toggle('bad', !!bad); n.firstElementChild.textContent = text; }
+let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, 3200); }
+const cur = () => S.works.find(w => w.id === view.id);
+const student = w => classe?.students.find(s => s.id === w.sid);
+
+/* ---------- Dessins ---------- */
+const L = 'fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"';
+const hold = (x, y, r, c) => `<path d="M${x - r} ${y}q${r * .2} ${-r} ${r} ${-r * .9}t${r} ${r}q${-r * .4} ${r * .8} ${-r} ${r * .6}t${-r} ${-r * .7}" fill="${c}"/>`;
+const GROUND = {
+  escalade: `<path d="M20 350V50L190 0H430L580 80V350Z" fill="#0f7880"/><path d="M190 0 250 350H20V50Z" fill="#0c6a71"/><path d="M430 0 580 80V350H400Z" fill="#083f45"/>` + [[80, 290, 20], [150, 215, 16], [95, 150, 22], [170, 90, 14], [290, 300, 24], [360, 270, 18], [320, 205, 17], [385, 170, 20], [300, 110, 22], [370, 75, 17], [270, 40, 16], [470, 270, 20], [520, 180, 17], [450, 120, 15]].map((h, i) => hold(...h, i % 2 ? '#7fb5b3' : '#ff7a5c')).join(''),
+  acro: `<path d="M60 20H540V300H60Z" fill="#0f7880" stroke="#fff" stroke-width="4"/><path d="M220 20V300M380 20V300M60 113H540M60 206H540" stroke="#ffffff40" stroke-width="2"/><path d="M200 318H400V344H200Z" fill="#ff7a5c"/><text x="300" y="337" text-anchor="middle" font-size="18" font-weight="700" fill="#0a2a2e">Public</text>`,
+  badminton: `<path d="M20 40H580V310H20Z" fill="#0f7880"/><path d="M20 40H580V310H20ZM20 62H580M20 288H580M50 40V310M550 40V310M215 40V310M385 40V310M20 175H215M385 175H580" ${L}/><path d="M300 18V332" stroke="#ffd02e" stroke-width="7"/>`,
+  pickleball: `<path d="M20 40H580V310H20Z" fill="#0f7880"/><path d="M211 40H389V310H211Z" fill="#a8432f"/><path d="M20 40H580V310H20ZM211 40V310M389 40V310M20 175H211M389 175H580" ${L}/><path d="M300 18V332" stroke="#fff" stroke-width="7"/>`,
+  ultimate: `<path d="M10 40H590V310H10Z" fill="#0f7880"/><path d="M10 40H115V310H10ZM485 40H590V310H485Z" fill="#083f45"/><path d="M10 40H590V310H10ZM115 40V310M485 40V310" ${L}/>`
+};
+const OBJ = {
+  volant: '<path d="M-13-26H13L6 4H-6Z" fill="#fff" stroke="#0a2a2e" stroke-width="2"/><circle cy="8" r="8" fill="#ff7a5c" stroke="#0a2a2e" stroke-width="2"/>',
+  balle: '<circle r="13" fill="#ffd02e" stroke="#0a2a2e" stroke-width="2"/><path d="M-5-4h.1M5-4h.1M0 5h.1" stroke="#0a2a2e" stroke-width="5" stroke-linecap="round"/>',
+  disque: '<ellipse rx="22" ry="12" fill="#fff" stroke="#0a2a2e" stroke-width="2"/><ellipse rx="13" ry="6" fill="#ff7a5c"/>'
+};
+OBJ.prise = OBJ.pyramide = OBJ.balle;
+const DECO = {
+  escalade: '<path d="M345 0C338 90 372 190 350 350" fill="none" stroke="#ffd02e" stroke-width="6"/>',
+  acro: '<g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="22"><path stroke="#fff" d="M150 292V228L238 220 245 292M450 292V228L362 220 355 292"/><path stroke="#ffd02e" d="M228 206 268 150 300 120 332 150 372 206M300 120V74M236 52 300 78 364 52"/></g><circle cx="124" cy="214" r="19" fill="#fff"/><circle cx="476" cy="214" r="19" fill="#fff"/><circle cx="300" cy="42" r="20" fill="#ffd02e"/>',
+  badminton: '<g transform="translate(455 118) rotate(35) scale(1.9)">' + OBJ.volant + '</g>',
+  pickleball: '<g transform="translate(478 112) scale(1.8)">' + OBJ.balle + '</g>',
+  ultimate: '<path d="M170 240Q290 70 400 150" fill="none" stroke="#ffd02e" stroke-width="5" stroke-dasharray="3 14" stroke-linecap="round"/><g transform="translate(425 160) rotate(14) scale(2.1)">' + OBJ.disque + '</g>'
+};
+const scene = a => `<svg viewBox="0 0 600 350" aria-hidden="true">${a === 'acro' ? '<path d="M30 290H570L600 350H0Z" fill="#ff7a5c"/>' : GROUND[a]}${DECO[a]}</svg>`;
+function arrow(i, n) {
+  const d = Math.hypot(i.x2 - i.x, i.y2 - i.y) || 1, ux = (i.x2 - i.x) / d, uy = (i.y2 - i.y) / d, bx = i.x2 - ux * 18, by = i.y2 - uy * 18, c = i.k === 'passe' ? '#ffd02e' : '#fff';
+  const line = `M${i.x} ${i.y}L${bx} ${by}`, head = `M${i.x2} ${i.y2}L${bx - uy * 11} ${by + ux * 11}L${bx + uy * 11} ${by - ux * 11}Z`;
+  return `<g class="it" data-i="${n}"><path d="${line}" stroke="#0a2a2e" stroke-width="10" stroke-linecap="round"/><path d="${head}" fill="${c}" stroke="#0a2a2e" stroke-width="3"/><path d="${line}" stroke="${c}" stroke-width="5" stroke-linecap="round" ${i.k === 'passe' ? 'stroke-dasharray="2 11"' : ''}/><path d="${line}" stroke="transparent" stroke-width="34"/></g>`;
+}
+const MARK = {
+  num: (n) => `<circle r="18" fill="#ffd02e" stroke="#0a2a2e" stroke-width="3"/><text y="7" text-anchor="middle" font-size="21" font-weight="700" fill="#0a2a2e">${n}</text>`,
+  a: () => '<circle r="17" fill="#fff" stroke="#0a2a2e" stroke-width="3"/><path d="M-6 8q6-10 12 0M0-9h.1" stroke="#0a2a2e" stroke-width="5" stroke-linecap="round" fill="none"/>',
+  b: () => '<circle r="17" fill="#ff7a5c" stroke="#0a2a2e" stroke-width="3"/><path d="M-6-6 6 6M6-6-6 6" stroke="#0a2a2e" stroke-width="4" stroke-linecap="round"/>',
+  cible: () => '<circle r="26" fill="#ffd02e55" stroke="#ffd02e" stroke-width="5"/><circle r="9" fill="#ffd02e"/>',
+  plot: () => '<path d="M0-16 14 13H-14Z" fill="#ffd02e" stroke="#0a2a2e" stroke-width="3" stroke-linejoin="round"/>'
+};
+function drawBoard(w, edit) {
+  const a = mission(w).act, H = w.photo ? w.photo.h : 350; let n = 0;
+  const items = w.items.map((i, k) => {
+    if (i.x2 !== undefined) return arrow(i, k);
+    if (i.k === 'num') n++;
+    return `<g class="it ${edit && sel === k ? 'sel' : ''}" data-i="${k}" transform="translate(${i.x} ${i.y})">${i.k === 'objet' ? OBJ[act(w).objet] : MARK[i.k](n)}</g>`;
+  }).join('');
+  return `<svg class="board" ${edit ? 'id="board"' : ''} viewBox="0 0 600 ${H}" role="img" aria-label="Dessin de la création">${w.photo ? `<image href="${w.photo.src}" width="600" height="${H}"/>` : GROUND[a]}${items}</svg>`;
+}
+const HIT = { g: ['#ffd02e', 'Il marque'], n: ['#fff', 'L’échange continue'], p: ['#ff7a5c', 'Il perd le point'] };
+function drawHits(w, edit) {
+  return `<svg class="board" ${edit ? 'id="hits"' : ''} viewBox="0 0 600 350" role="img" aria-label="Carte des coups">${GROUND[mission(w).act]}<text x="120" y="182" text-anchor="middle" font-size="22" font-weight="700" fill="#fff" stroke="#0b5c63" stroke-width="6" paint-order="stroke">Joueur observé</text>${w.hits.map(h => `<g transform="translate(${h.x} ${h.y})"><circle r="11" fill="${HIT[h.r][0]}" stroke="#0a2a2e" stroke-width="3"/>${h.r === 'p' ? '<path d="M-4-4 4 4M4-4-4 4" stroke="#0a2a2e" stroke-width="3"/>' : ''}</g>`).join('')}</svg>`;
+}
+function readHits(w) {
+  const Z = ['l’avant', 'le milieu', 'le fond'], zone = h => h.x < 389 ? 0 : h.x < 485 ? 1 : 2, all = [0, 0, 0], win = [0, 0, 0];
+  w.hits.forEach(h => { all[zone(h)]++; if (h.r === 'g') win[zone(h)]++; });
+  const top = all.indexOf(Math.max(...all)), low = all.indexOf(Math.min(...all)), best = win.indexOf(Math.max(...win));
+  if (w.hits.length < 6) return `${w.hits.length} coup${w.hits.length > 1 ? 's' : ''} noté${w.hits.length > 1 ? 's' : ''}. À partir de 6, la carte te donne une piste.`;
+  return `Sur ${w.hits.length} coups, il vise surtout ${Z[top]} (${all[top]}). ${all[low] !== all[top] ? `Il va peu vers ${Z[low]} (${all[low]}). ` : ''}${win[best] ? `Il marque le plus vers ${Z[best]} (${win[best]}).` : 'Aucun point marqué pour l’instant.'}`;
+}
+
+/* ---------- Écran professeur ---------- */
+const level = c => /^\s*[3-6]/.test(c) ? 'college' : 'lycee';
+function hero(title, text, a, mini) { $('#hero').className = 'hero' + (mini ? ' mini' : ''); $('#hero').innerHTML = `<div class="in"><div><small>EPS Autrement</small><h1>${esc(title)}</h1><p>${esc(text)}</p></div>${scene(a)}</div>`; }
+const STATE = ['Crée', 'Fait essayer', 'Améliore', 'Prépare sa fiche'];
+const stateOf = w => w.done ? (w.forts.length || w.mot ? 'Terminé et valorisé' : 'Terminé, à valoriser') : STATE[w.step];
+function workRow(w) {
+  const m = mission(w);
+  return `<li><div><b>${esc(w.name)}</b><br><span class="soft">${esc(w.cls)} · ${act(w).nom} · ${frDate(w.date)}</span></div><div>${m.titre}${title(w) !== m.titre ? ' : ' + esc(title(w)) : ''}<br><span class="${w.done ? 'ok' : 'role'}">${stateOf(w)}</span></div><div class="row"><button class="${w.done && !w.forts.length ? 'go' : ''}" data-open="${w.id}">${w.done ? 'Voir la fiche' : 'Ouvrir'}</button>${w.done ? '' : `<button data-qr="${w.id}">QR code</button>`}</div></li>`;
+}
+function prof() {
+  const d = classe?.date || today(), a = S.act;
+  hero(classe ? classe.class.name + ' : à chacun sa création' : 'Dispensé de pratique, pas de séance', 'L’élève crée, la classe essaie, il améliore, puis il présente.', a);
+  let who;
+  if (classe) {
+    const row = s => { const w = S.works.find(x => x.sid === s.id && x.date === d); return w ? workRow(w) : `<li><div><b>${esc(s.name)}</b></div><div class="soft">${esc(s.status)}</div><div class="row"><button class="go" data-pick="${esc(s.id)}">Choisir une mission</button></div></li>`; };
+    const off = classe.students.filter(s => s.excused || s.status === 'Dispensé'), kit = classe.students.filter(s => s.forgot || s.status === 'Oubli'), rest = classe.students.filter(s => s.active && !kit.includes(s));
+    who = `<section><h2>Dispensés aujourd’hui</h2><ul class="list">${off.map(row).join('') || '<li class="soft">Aucun dispensé dans l’appel de cette séance.</li>'}</ul></section>
+    ${kit.length ? `<section><h2>Sans affaires</h2><ul class="list">${kit.map(row).join('')}</ul></section>` : ''}
+    <section><details><summary><b>Confier une mission à un autre élève</b></summary><ul class="list">${rest.map(row).join('')}</ul></details></section>`;
+  } else who = `<section><h2>À qui confier une mission ?</h2><div class="duo" style="margin-top:4px"><div><label class="t" for="nom">Prénom</label><input type="text" id="nom" maxlength="30" autocomplete="off" placeholder="Prénom seulement"></div><div><span class="t">Classe</span><div class="row">${CLASSES.map(c => `<button data-cls="${c}" aria-pressed="${c === S.classe}">${c}</button>`).join('')}</div></div></div><button class="go" data-new style="margin-top:18px">Choisir une mission</button><p class="soft" style="margin-top:14px">Avec ton carnet, les dispensés de l’appel arrivent ici tout seuls.</p></section>`;
+  const shown = classe ? S.works.filter(w => !(w.date === d && classe.students.some(s => s.id === w.sid))) : S.works;
+  main.innerHTML = who + `<section><h2>${classe ? 'Créations des séances passées' : 'Les créations'}</h2><p class="soft" style="margin-top:4px">Elles peuvent resservir : un échauffement, un jeu ou un guide se partage avec toute la classe.</p><ul class="list">${shown.map(workRow).join('') || '<li class="soft">Rien pour le moment.</li>'}</ul><div class="row" style="margin-top:14px"><button class="go" data-scan>Scanner le QR code d’un élève</button><label class="file">Recevoir un fichier<input type="file" id="recv" accept=".json,application/json"></label></div></section>`;
+}
+function assign() {
+  const p = view.who; hero('Une mission pour ' + p.name, 'Choisis l’activité, puis une mission. Trois propositions par activité.', S.act, true);
+  main.innerHTML = `<div class="row">${Object.entries(ACTIVITES).map(([k, x]) => `<button data-act="${k}" aria-pressed="${k === S.act}">${x.nom}</button>`).join('')}</div>
+  <section style="margin-top:22px"><h2>Que veut-il créer ?</h2><div style="margin-top:12px">${ACTIVITES[S.act].missions.map(m => `<article class="miss"><p class="role">${m.role}</p><h3>${m.titre}</h3><p class="soft">${m.cadeau}</p><button class="go" data-give="${m.id}">Confier</button></article>`).join('')}</div></section>
+  <section><h2>Un aménagement ?</h2><p class="soft" style="margin:4px 0 12px">Facultatif. Il adapte les conseils. N’indique jamais de motif médical.</p><div class="row">${Object.entries(AMENAGEMENTS).map(([k, x]) => `<button data-adapt="${k}" aria-pressed="${p.adapt.includes(k)}">${x[0]}</button>`).join('')}</div></section>
+  <div class="row end"><button data-home>Retour</button></div>`;
+}
+
+/* ---------- Parcours élève ---------- */
+const NAMES = ['Créer', 'Faire essayer', 'Améliorer', 'Présenter'];
+const PAL = { num: 'Point numéroté', a: 'Joueur', b: 'Adversaire', cible: 'Cible', plot: 'Plot', objet: 'Objet', fleche: 'Déplacement', passe: 'Passe' };
+function title(w) { const m = mission(w), k = ['nom', 'titre', 'code', 'theme', 'regle', 'but'].find(k => m.champs?.some(c => c[0] === k) && w.f[k].trim()); return w.titre.trim() || (k && !(k === 'regle' && m.id === 'bad-atelier') ? w.f[k].trim() : '') || m.titre; }
+const area = (id, label, ph, val, rows = 2) => `<label class="t" for="${id}">${label}</label>` + (rows === 1 ? `<input type="text" id="${id}" data-k="${id}" maxlength="80" placeholder="${esc(ph)}" value="${esc(val)}">` : `<textarea id="${id}" data-k="${id}" rows="${rows}" maxlength="400" placeholder="${esc(ph)}">${esc(val)}</textarea>`);
+function palName(w, k) { return k === 'objet' ? act(w).objet[0].toUpperCase() + act(w).objet.slice(1) : k === 'a' && mission(w).act === 'acro' ? 'Élève' : k === 'fleche' && ['badminton', 'pickleball'].includes(mission(w).act) ? 'Trajet' : PAL[k]; }
+function boardUI(w) {
+  const m = mission(w); if (!m.palette.includes(tool)) tool = m.palette[0];
+  let n = 0;
+  return `<div class="row pal" role="group" aria-label="Que veux-tu poser ?">${m.palette.map(k => `<button data-tool="${k}" aria-pressed="${k === tool}">${palName(w, k)}</button>`).join('')}</div>
+  ${drawBoard(w, true)}<div class="row under"><button data-undo ${undo.length ? '' : 'disabled'}>Annuler</button><button data-rm ${sel >= 0 && w.items[sel] ? '' : 'disabled'}>Supprimer l’élément</button>${act(w).photo ? `<label class="file">${w.photo ? 'Changer la photo' : 'Photo du mur'}<input type="file" id="photo" accept="image/*"></label>${w.photo ? '<button data-nophoto>Retirer la photo</button>' : ''}` : ''}</div>
+  <p class="soft under">${['fleche', 'passe'].includes(tool) ? 'Glisse ton doigt pour tracer.' : 'Touche le dessin pour poser. Glisse un élément pour le déplacer.'}${act(w).photo ? ' Photographie le mur vide : aucun élève dessus.' : ''}</p>
+  ${w.items.map((i, k) => i.k !== 'num' ? '' : `<div class="note"><i>${++n}</i><input type="text" id="n${k}" data-n="${k}" maxlength="160" aria-label="Texte du point ${n}" placeholder="${esc(m.aideNum || '')}" value="${esc(i.t)}"></div>`).join('')}`;
+}
+const hitsUI = w => `<div class="row pal" role="group" aria-label="Résultat du coup">${Object.entries(HIT).map(([k, x]) => `<button data-out="${k}" aria-pressed="${k === outcome}"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="9" fill="${x[0]}" stroke="#0a2a2e" stroke-width="3"/></svg>${x[1]}</button>`).join('')}</div>${drawHits(w, true)}<div class="row under"><button data-unhit ${w.hits.length ? '' : 'disabled'}>Annuler le dernier</button></div><p class="box gift" id="hitread" role="status">${readHits(w)}</p>`;
+function cardsUI(w) {
+  const c = mission(w).cartes, tot = w.cards.reduce((n, x) => n + x.m, 0);
+  return `${c.minutes ? `<p class="box gift" id="tot">Durée totale : ${tot} min</p>` : ''}${w.cards.map((x, i) => `<div class="card"><header><h3>${c.nom} ${i + 1}</h3><button data-mv="${i},-1" ${i ? '' : 'disabled'} aria-label="Monter">↑</button><button data-mv="${i},1" ${i < w.cards.length - 1 ? '' : 'disabled'} aria-label="Descendre">↓</button><button data-cdel="${i}" ${w.cards.length > 1 ? '' : 'disabled'}>Retirer</button></header>
+  <input type="text" id="ct${i}" data-c="${i},t" maxlength="120" aria-label="${c.titre}" placeholder="${esc(c.exT)}" value="${esc(x.t)}"><textarea id="cd${i}" data-c="${i},d" rows="2" maxlength="300" aria-label="${c.detail}" placeholder="${esc(c.detail + '. ' + c.exD)}">${esc(x.d)}</textarea>
+  ${c.minutes ? `<div class="mins"><button data-min="${i},-1" aria-label="Une minute de moins">−</button><output>${x.m} min</output><button data-min="${i},1" aria-label="Une minute de plus">+</button></div>` : ''}</div>`).join('')}<button data-cadd style="margin-top:12px" ${w.cards.length < 10 ? '' : 'disabled'}>Ajouter : ${c.nom.toLowerCase()}</button>`;
+}
+const toolsUI = w => mission(w).outils.map(o => `<div data-part="${o}" style="margin-bottom:26px">${part(w, o)}</div>`).join('');
+const part = (w, o) => o === 'plan' ? boardUI(w) : o === 'impacts' ? hitsUI(w) : o === 'cartes' ? cardsUI(w) : mission(w).champs.map(c => area('f.' + c[0], c[1], c[2], w.f[c[0]], c[3])).join('');
+const repaint = o => { const e = main.querySelector(`[data-part=${o}]`); if (e) e.innerHTML = part(cur(), o); };
+const filled = w => { const t = Object.values(w.f).filter(x => x.trim()).length, need = (mission(w).champs || []).length; return mission(w).outils.every(o => o === 'textes' ? t >= Math.min(2, need) : o === 'plan' ? w.items.length >= 3 : o === 'impacts' ? w.hits.length >= 6 : w.cards.filter(c => c.t.trim()).length >= 2); };
+const MISSING = w => { const m = mission(w); if (m.outils.includes('plan') && w.items.length < 3) return 'Pose au moins 3 éléments sur ton dessin.'; if (m.outils.includes('impacts') && w.hits.length < 6) return 'Note au moins 6 coups sur la carte.'; if (m.outils.includes('cartes') && w.cards.filter(c => c.t.trim()).length < 2) return 'Remplis au moins 2 ' + m.cartes.nom.toLowerCase() + 's.'; return 'Réponds au moins à deux questions.'; };
+const tips = w => w.adapt.map(k => `<p class="box gift">${AMENAGEMENTS[k][1]}</p>`).join('');
+function steps(w) { return `<nav class="steps noshow" aria-label="Étapes">${NAMES.map((n, i) => `<button data-step="${i}" ${i === w.step ? 'aria-current="step"' : ''} class="${i < w.step ? 'past' : ''}">${i + 1}. ${n}</button>`).join('')}</nav>`; }
+function work() {
+  const w = cur(), m = mission(w); if (!w) { view = { page: 'prof' }; return draw(); }
+  if (w.done && !solo) return finished(w);
+  hero(m.titre, w.step ? m.cadeau : 'Mission de ' + w.name + ', ' + m.role.toLowerCase() + '. ' + m.cadeau, m.act, true);
+  const next = t => `<div class="row end noshow">${w.step ? '<button data-prev>Étape précédente</button>' : solo ? '<span></span>' : '<button data-home>Retour professeur</button>'}<button class="go" data-next>${t}</button></div>`;
+  const safe = `<p class="box safe"><b>Sécurité.</b> ${act(w).securite}</p>`;
+  let html;
+  if (w.step === 0) html = `<div class="duo"><div class="brief"><h2>Ta mission</h2><ol>${m.brief.map(b => `<li>${b}</li>`).join('')}</ol>${tips(w)}${safe}${level(w.cls) === 'lycee' ? `<div class="box"><b>Pour aller plus loin</b><br>${m.lycee}</div>` : ''}</div><div>${toolsUI(w)}</div></div>${next('Ma création est prête')}`;
+  if (w.step === 1) {
+    const people = classe ? classe.students.filter(s => s.active && s.id !== w.sid) : [];
+    html = `<div class="duo"><div class="brief"><h2>La classe essaie</h2><p style="margin-top:12px">${m.essai}</p>${tips(w)}${safe}</div><div>
+    ${m.verif ? `<label class="checkline box safe"><input type="checkbox" data-chk="accord" ${w.accord ? 'checked' : ''}><span>J’ai montré ma création au professeur. Il est d’accord pour l’essai.</span></label>` : ''}
+    <span class="t">Qui a essayé ?</span>${people.length ? `<div class="row">${people.map(s => `<button data-who="${esc(s.name)}" aria-pressed="${w.who.includes(s.name)}">${esc(s.name)}</button>`).join('')}</div>` : `<input type="text" id="who" data-who-text maxlength="200" aria-label="Prénoms de ceux qui ont essayé" placeholder="Ex. : Tom, Zoé" value="${esc(w.who.join(', '))}">`}
+    ${area('plus', 'Ce qui a bien marché', 'Ex. : ils ont compris tout de suite', w.plus)}${area('moins', 'Ce qui a posé problème', 'Ex. : la cible était trop petite', w.moins)}
+    <label class="checkline" style="margin-top:12px"><input type="checkbox" data-chk="noTry" ${w.noTry ? 'checked' : ''}><span>Pas d’essai possible aujourd’hui</span></label></div></div>${next('Améliorer ma création')}`;
+  }
+  if (w.step === 2) html = `<div class="duo"><div class="brief"><h2>Change une seule chose</h2><p style="margin:12px 0">Les créateurs corrigent toujours leur première version. Une petite modification suffit.</p>${w.moins.trim() ? `<p class="box gift"><b>Le problème repéré</b><br>${esc(w.moins)}</p>` : ''}${area('change', 'Ce que je change, et pourquoi', 'Ex. : j’agrandis la cible pour que ce soit plus facile', w.change, 3)}</div><div>${toolsUI(w)}</div></div>${next('Voir ma fiche')}`;
+  if (w.step === 3) html = `<div class="noshow" style="max-width:640px;margin-bottom:20px">${area('titre', 'Le titre de ta fiche', m.titre, title(w) === m.titre ? w.titre : title(w), 1)}</div>${fiche(w)}
+    <section class="noshow"><h2>Ton passage devant la classe</h2><p class="soft" style="margin:6px 0 10px">Une minute suffit. Ces trois phrases peuvent t’aider.</p><ol class="cues">${cues(w)}</ol>${w.adapt.includes('discret') ? tips({ ...w, adapt: ['discret'] }) : ''}</section>
+    <div class="row end noshow"><button data-prev>Étape précédente</button><div class="row"><button data-show>Montrer en grand</button>${solo ? '<button class="go" data-give-back>Rendre au professeur</button>' : '<button class="go" data-finish>Terminer</button>'}</div></div>`;
+  main.innerHTML = steps(w) + html;
+}
+function cues(w) { const m = mission(w); return [`« J’ai créé ${title(w) === m.titre ? m.titre.toLowerCase() : '“' + esc(title(w)) + '”'} pour aider la classe en ${act(w).nom.toLowerCase()}. »`, w.noTry || !w.who.length ? '« Je vous propose de l’essayer à la prochaine séance. »' : `« ${esc(joinNames(w.who))} ${w.who.length > 1 ? 'l’ont essayé' : 'l’a essayé'}. ${w.plus.trim() ? 'Ce qui a marché : ' + esc(low(w.plus)) : ''} »`, w.change.trim() ? `« Ensuite, j’ai amélioré une chose : ${esc(low(w.change))} »` : '« Voici ce que j’aimerais encore améliorer… »'].map(x => `<li>${x}</li>`).join(''); }
+const low = s => { s = s.trim(); return s[0].toLowerCase() + s.slice(1); }, joinNames = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' et ' + a.at(-1) : a[0] || '';
+function fiche(w) {
+  const m = mission(w), notes = w.items.filter(i => i.k === 'num'), cards = w.cards.filter(c => c.t.trim() || c.d.trim());
+  const left = [m.outils.includes('plan') && w.items.length ? drawBoard(w) : '', m.outils.includes('impacts') && w.hits.length ? drawHits(w) + `<p style="margin-top:8px">${readHits(w)}</p>` : '', notes.some(n => n.t.trim()) ? `<ol style="margin-top:14px">${notes.map(n => `<li>${esc(n.t) || '…'}</li>`).join('')}</ol>` : '', m.outils.includes('cartes') && cards.length ? `<ol>${cards.map(c => `<li><b>${esc(c.t)}</b>${m.cartes.minutes ? ` (${c.m} min)` : ''}${c.d.trim() ? '<br>' + esc(c.d) : ''}</li>`).join('')}</ol>` : ''].join('');
+  const dl = [...(m.champs || []).filter(c => w.f[c[0]].trim() && w.f[c[0]].trim() !== title(w)).map(c => [c[1], w.f[c[0]]]), ...(!w.noTry && w.plus.trim() ? [['À l’essai, ça marche', w.plus]] : []), ...(w.change.trim() ? [['Ce que j’ai amélioré', w.change]] : []), ...(w.forts.length || w.mot.trim() ? [['L’avis du professeur', [w.forts.join(' · '), w.mot.trim()].filter(Boolean).join('\n')]] : [])];
+  return `<article class="fiche"><header><p>${act(w).nom} · ${m.role}</p><h2 id="ficheT">${esc(title(w))}</h2></header><div class="body">${left ? `<div>${left}</div>` : ''}${dl.length ? `<dl>${dl.map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>` : ''}</div><footer>Créé par ${esc(w.name)}${w.cls ? ' · ' + esc(w.cls) : ''}${!w.noTry && w.who.length ? ' · essayé par ' + esc(joinNames(w.who)) : ''}</footer></article>`;
+}
+function sendable(w) { const s = student(w); return !!s && !classe.test && (s.active || classe.excusedResults === true); }
+function finished(w) {
+  hero(w.name + ' a terminé', 'Montre sa fiche à la classe, puis dis-lui ce que tu as apprécié.', mission(w).act, true);
+  main.innerHTML = `${fiche(w)}<section class="noshow"><h2>Ce que tu valorises</h2><p class="soft" style="margin:4px 0 12px">Trois points forts au maximum.</p><div class="row">${FORTS.map(f => `<button data-fort="${f}" aria-pressed="${w.forts.includes(f)}">${f}</button>`).join('')}</div>${area('mot', 'Un mot pour l’élève', 'Ex. : ton échauffement servira à toute la classe jeudi', w.mot)}
+  ${classe && student(w) ? `<p class="box gift" id="sent">${sendable(w) ? 'Le bilan part dans la fiche de l’élève, dans ton carnet.' : 'Le travail est gardé avec la classe dans ton carnet. Le carnet n’accepte pas encore de bilan dans la fiche d’un élève dispensé.'}</p>` : ''}</section>
+  <div class="row end noshow"><button data-home>Retour à la liste</button><div class="row"><button data-del>Supprimer</button><button data-reopen>Reprendre le travail</button><button data-print>Imprimer / PDF</button><button class="go" data-show>Montrer en grand</button></div></div>`;
+}
+function report(w) {
+  if (!inCarnet || !w.done || !sendable(w)) return;
+  const m = mission(w), n = w.noTry ? 0 : w.who.length;
+  Carnet.result(w.sid, `${m.titre} : ${title(w)}`, { badges: [m.role, ...(n ? [`Essayé par ${n} camarade${n > 1 ? 's' : ''}`] : []), ...w.forts],
+    details: [...(m.champs || []).filter(c => w.f[c[0]].trim()).map(c => ({ group: 'Création', label: c[1].slice(0, 80), value: w.f[c[0]].slice(0, 280) })), ...w.cards.filter(c => c.t.trim()).map((c, i) => ({ group: 'Création', label: m.cartes.nom + ' ' + (i + 1), value: (c.t + (c.d ? ' : ' + c.d : '')).slice(0, 280) })), ...(w.change.trim() ? [{ group: 'Démarche', label: 'Amélioration', value: w.change.slice(0, 280) }] : []), ...(w.mot.trim() ? [{ group: 'Professeur', label: 'Avis', value: w.mot }] : [])] });
+}
+
+/* ---------- Passage sur un autre iPad ---------- */
+const b64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+const b64raw = u => { let t = ''; for (const c of u) t += String.fromCharCode(c); return btoa(t).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''); };
+const unb64raw = s => Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt());
+const unb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt()));
+const link = w => location.href.split(/[?#]/)[0] + '#m=' + b64(JSON.stringify([w.id, w.mid, w.name, w.cls, w.date, w.adapt]));
+function modal(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); }
+function qr(w) {
+  modal(`<h2 id="dlgT">La mission de ${esc(w.name)}</h2><p style="margin-top:8px">Scanne ce code avec l’appareil photo de l’iPad de l’élève.</p><canvas id="qrc" aria-label="QR code de la mission"></canvas><p class="soft">Tu peux revenir au carnet et lancer une autre application pour la classe. À la fin, l’élève touche « Rendre au professeur » : rouvre EPS Autrement et scanne son QR code.</p><div class="row end"><button data-copy="${w.id}">Copier le lien</button><button class="go" data-close>Fermer</button></div>`);
+  try { cycleQR($('#qrc'), link(w)); } catch { $('#qrc').replaceWith('QR code indisponible. Copie le lien.'); }
+}
+/* Retour par QR code : le travail est compressé puis découpé en plusieurs codes qui défilent. */
+const squeeze = async (bytes, S) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new S('deflate-raw'))).arrayBuffer());
+async function pack(w) {
+  const { photo, sid, forts, mot, ...rest } = w, small = { ...rest, items: photo ? w.items.map(i => ({ ...i, y: Math.round(i.y * 350 / photo.h), ...(i.y2 !== undefined ? { y2: Math.round(i.y2 * 350 / photo.h) } : {}) })) : w.items, hasPhoto: !!photo };
+  const data = b64raw(await squeeze(new TextEncoder().encode(JSON.stringify(small)), CompressionStream)), n = Math.ceil(data.length / 380);
+  return Array.from({ length: n }, (_, i) => ['EA1', w.id, i, n, data.slice(i * 380, i * 380 + 380)].join('|'));
+}
+async function unpack(parts) {
+  const bytes = unb64raw(parts.join('')), out = await squeeze(bytes, DecompressionStream);
+  if (out.length > 200000) throw Error('trop long');
+  return JSON.parse(new TextDecoder().decode(out));
+}
+let stopDlg = null;
+dlg.addEventListener('close', () => { stopDlg?.(); stopDlg = null; });
+async function handIn(w) {
+  w.done = true; save();
+  modal(`<h2 id="dlgT">Rends ton travail</h2><p style="margin-top:8px">Montre cet écran à ton professeur : il le scanne avec son iPad.</p><canvas id="qrc" aria-label="QR code du travail"></canvas><p id="qrn" class="soft" style="text-align:center"></p>${w.photo ? '<p class="box gift">La photo ne passe pas par le QR code. Pour la garder, envoie le fichier.</p>' : ''}<div class="row end"><button data-send-file>Envoyer le fichier (AirDrop)</button><button class="go" data-close>Fermer</button></div>`);
+  try {
+    const codes = await pack(w); let i = 0;
+    const show = () => { const c = $('#qrc'); if (!c) return; cycleQR(c, codes[i]); $('#qrn').textContent = codes.length > 1 ? `Les ${codes.length} parties défilent toutes seules. Garde l’écran immobile.` : ''; i = (i + 1) % codes.length; };
+    show(); if (codes.length > 1) { const t = setInterval(show, 700); stopDlg = () => clearInterval(t); }
+  } catch { $('#qrc')?.replaceWith('QR code indisponible sur cet iPad. Envoie le fichier.'); }
+}
+async function scan() {
+  modal('<h2 id="dlgT">Scanne le travail de l’élève</h2><p id="scanMsg" role="status" style="margin:8px 0 12px">Ouverture de la caméra…</p><video id="cam" playsinline muted style="width:100%;border-radius:12px;background:#071f22;aspect-ratio:4/3;object-fit:cover"></video><div class="row end"><span></span><button data-close>Annuler</button></div>');
+  let live = true, stream = null; stopDlg = () => { live = false; stream?.getTracks().forEach(t => t.stop()); };
+  const say = t => { const m = $('#scanMsg'); if (m) m.textContent = t; };
+  try {
+    if (!window.jsQR) await new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src: 'jsQR.js', onload: ok, onerror: no })));
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } });
+    if (!live) return stream.getTracks().forEach(t => t.stop());
+    const v = $('#cam'); v.srcObject = stream; await v.play(); say('Place le QR code de l’élève dans l’image.');
+    const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); let id = '', parts = [];
+    while (live) {
+      await new Promise(r => setTimeout(r, 90));
+      if (!live || !v.videoWidth) continue;
+      const k = Math.min(1, 900 / v.videoWidth); c.width = v.videoWidth * k; c.height = v.videoHeight * k; x.drawImage(v, 0, 0, c.width, c.height);
+      const code = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'dontInvert' });
+      const m = code && /^EA1\|([a-f0-9]{16})\|(\d{1,2})\|(\d{1,2})\|([A-Za-z0-9_-]{1,380})$/.exec(code.data);
+      if (!m) { if (code?.data) say('Ce QR code n’est pas un travail rendu. L’élève doit toucher « Rendre au professeur ».'); continue; }
+      const n = +m[3]; if (m[1] !== id || parts.length !== n) { id = m[1]; parts = Array(n).fill(''); }
+      if (+m[2] >= n) continue;
+      parts[+m[2]] = m[4]; const got = parts.filter(Boolean).length; say(`Partie ${got} sur ${n} reçue. Garde l’image stable.`);
+      if (got < n) continue;
+      const d = await unpack(parts); dlg.close(); return accept(d, d.hasPhoto);
+    }
+  } catch (e) { if (live) say(e?.name === 'NotAllowedError' ? 'Caméra refusée. Autorise-la dans les réglages, ou demande le fichier à l’élève.' : 'Lecture impossible ici. Demande le fichier à l’élève par AirDrop.'); }
+}
+async function giveBack(w) {
+  const name = ('EPS-Autrement ' + w.name + ' ' + frDate(w.date).replaceAll('/', '-')).replace(/[^\p{L}\p{N} _-]/gu, '') + '.json', blob = new Blob([JSON.stringify({ format: FORMAT, work: w })], { type: 'application/json' });
+  const file = new File([blob], name, { type: 'application/json' });
+  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return toast('Vérifie que ton professeur l’a bien reçu.'); } } catch (e) { if (e.name === 'AbortError') return toast('Envoi annulé. Ton travail est gardé ici.'); }
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  toast('Fichier téléchargé. Donne-le à ton professeur.');
+}
+function accept(raw, lostPhoto) {
+  const w = clean(raw); if (!w) throw Error('invalide');
+  const old = S.works.find(x => x.id === w.id);
+  if (old?.done && !confirm('Remplacer la version déjà reçue de ' + old.name + ' ?')) return;
+  if (old) Object.assign(w, { sid: old.sid, name: old.name, cls: old.cls, forts: old.forts, mot: old.mot });
+  else { w.forts = []; w.mot = ''; if (classe && !classe.students.some(s => s.id === w.sid)) w.sid = ''; }
+  w.done = true; w.step = 3;
+  if (old) S.works[S.works.indexOf(old)] = w; else S.works.unshift(w);
+  report(w); save(); go({ page: 'work', id: w.id });
+  toast(lostPhoto ? 'Travail de ' + w.name + ' reçu, sans la photo.' : 'Travail de ' + w.name + ' reçu.');
+}
+async function receive(file) {
+  try {
+    if (file.size > 1e6) throw 0;
+    const d = JSON.parse(await file.text()); if (d?.format !== FORMAT) throw 0;
+    accept(d.work);
+  } catch { toast('Ce fichier ne vient pas d’EPS Autrement.'); }
+}
+async function takePhoto(file) {
+  const w = cur();
+  try {
+    const img = await createImageBitmap(file, { imageOrientation: 'from-image' }), ratio = Math.min(1.5, Math.max(1 / 3, img.height / img.width)), c = document.createElement('canvas');
+    let W = 800, q = .62, src;
+    do { c.width = W; c.height = Math.round(W * ratio); const k = Math.max(c.width / img.width, c.height / img.height); c.getContext('2d').drawImage(img, (c.width - img.width * k) / 2, (c.height - img.height * k) / 2, img.width * k, img.height * k); src = c.toDataURL('image/jpeg', q); W -= 80; q -= .05; } while (src.length > 90000 && W > 400);
+    if (!S.works.includes(w)) return;
+    const h = Math.round(600 * ratio), old = w.photo?.h || 350;
+    w.items.forEach(i => { i.y = i.y * h / old; if (i.y2 !== undefined) i.y2 = i.y2 * h / old; });
+    w.photo = { src, h }; undo = []; save(); repaint('plan');
+  } catch { toast('Photo illisible. Essaie une autre image.'); }
+}
+
+/* ---------- Navigation et actions ---------- */
+function draw() { document.body.classList.toggle('show', showing); view.page === 'work' && cur() ? work() : view.page === 'assign' ? assign() : (view = { page: 'prof' }, prof()); if (showing) main.insertAdjacentHTML('beforeend', '<div class="row end"><span></span><button class="go" data-hide>Fermer la présentation</button></div>'); }
+function go(v) { $('#toast').hidden = true; view = v; sel = -1; undo = []; showing = false; draw(); scrollTo(0, 0); }
+function setStep(w, i) { $('#toast').hidden = true; w.step = i; sel = -1; undo = []; save(); draw(); scrollTo(0, 0); }
+function advance(w, to) {
+  if (to > 0 && !filled(w)) { if (w.step !== 0) setStep(w, 0); toast(MISSING(w)); return false; }
+  if (to > 1 && !w.noTry) {
+    const why = mission(w).verif && !w.accord ? 'Montre d’abord ta création au professeur.' : !w.who.length ? 'Indique qui a essayé, ou coche « Pas d’essai possible ».' : !(w.plus.trim() || w.moins.trim()) ? 'Note ce que l’essai t’a appris.' : '';
+    if (why) { if (w.step !== 1) setStep(w, 1); toast(why); return false; }
+  }
+  return true;
+}
+function start(who, mid) {
+  const m = MISSIONS.get(mid), w = clean({ id: uid(), sid: who.sid, name: who.name, cls: who.cls, mid, date: classe?.date || today(), adapt: who.adapt, cards: Array.from({ length: m.cartes?.depart || 0 }, () => ({ m: 2 })) });
+  S.works.unshift(w); save(); view = { page: 'prof' }; draw(); scrollTo(0, 0);
+  modal(`<h2 id="dlgT">Où travaille ${esc(w.name)} ?</h2><p style="margin:10px 0 18px">${inCarnet ? 'Sur un autre iPad de préférence : ici, ton carnet reste accessible à l’élève.' : 'Il peut utiliser un autre iPad, ou celui-ci.'}</p><div class="row"><button class="go" data-qr="${w.id}">Sur un autre iPad (QR code)</button><button data-open="${w.id}">Sur cet iPad</button><button data-close>Plus tard</button></div>`);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset, w = cur();
+  const has = k => k in d;
+  if (has('close')) return dlg.close();
+  if (has('qr')) return qr(S.works.find(x => x.id === d.qr));
+  if (has('copy')) return navigator.clipboard.writeText(link(S.works.find(x => x.id === d.copy))).then(() => toast('Lien copié.'), () => toast('Copie refusée par le navigateur. Utilise le QR code.'));
+  if (has('open')) { if (dlg.open) dlg.close(); return go({ page: 'work', id: d.open }); }
+  if (has('home')) return go({ page: 'prof' });
+  if (has('scan')) return scan();
+  if (has('cls')) { S.classe = d.cls; const n = $('#nom').value; save(); draw(); $('#nom').value = n; return main.querySelector('[data-cls][aria-pressed=true]').focus(); }
+  if (has('new')) { const n = $('#nom').value.trim(); if (!n) { toast('Écris d’abord le prénom.'); return $('#nom').focus(); } return go({ page: 'assign', who: { sid: '', name: n, cls: S.classe, adapt: [] } }); }
+  if (has('pick')) { const s = classe.students.find(x => x.id === d.pick); return go({ page: 'assign', who: { sid: s.id, name: s.name, cls: classe.class.name, adapt: [] } }); }
+  if (has('act')) { S.act = d.act; save(); draw(); return main.querySelector('[data-act][aria-pressed=true]').focus(); }
+  if (has('adapt')) { const a = view.who.adapt; view.who.adapt = a.includes(d.adapt) ? a.filter(x => x !== d.adapt) : [...a, d.adapt]; return b.setAttribute('aria-pressed', String(!a.includes(d.adapt))); }
+  if (has('give')) return start(view.who, d.give);
+  if (has('hide')) { showing = false; draw(); return scrollTo(0, 0); }
+  if (!w) return;
+  if (has('step')) { const to = +d.step; if (to <= w.step || advance(w, to)) setStep(w, to); }
+  else if (has('next')) { if (advance(w, w.step + 1)) setStep(w, w.step + 1); }
+  else if (has('prev')) setStep(w, w.step - 1);
+  else if (has('show')) { showing = true; draw(); scrollTo(0, 0); }
+  else if (has('print')) window.print();
+  else if (has('finish')) { w.done = true; report(w); save(); draw(); scrollTo(0, 0); }
+  else if (has('giveBack')) handIn(w);
+  else if (has('sendFile')) giveBack(w);
+  else if (has('reopen')) { w.done = false; setStep(w, 2); }
+  else if (has('del')) { if (confirm('Supprimer définitivement cette création de ' + w.name + ' ?')) { S.works = S.works.filter(x => x !== w); save(); go({ page: 'prof' }); } }
+  else if (has('fort')) { const on = w.forts.includes(d.fort); if (!on && w.forts.length === 3) return toast('Trois points forts au maximum.'); w.forts = on ? w.forts.filter(x => x !== d.fort) : [...w.forts, d.fort]; b.setAttribute('aria-pressed', String(!on)); main.querySelector('.fiche').outerHTML = fiche(w); report(w); save(); }
+  else if (has('who')) { const on = w.who.includes(d.who); w.who = on ? w.who.filter(x => x !== d.who) : [...w.who, d.who]; b.setAttribute('aria-pressed', String(!on)); save(); }
+  else if (has('tool')) { tool = d.tool; sel = -1; repaint('plan'); main.querySelector(`[data-tool=${tool}]`).focus(); }
+  else if (has('undo')) { w.items = JSON.parse(undo.pop()); sel = -1; save(); repaint('plan'); }
+  else if (has('rm')) { remember(w); w.items.splice(sel, 1); sel = -1; save(); repaint('plan'); }
+  else if (has('nophoto')) { const h = w.photo.h; w.photo = null; w.items.forEach(i => { i.y = i.y * 350 / h; if (i.y2 !== undefined) i.y2 = i.y2 * 350 / h; }); undo = []; save(); repaint('plan'); }
+  else if (has('out')) { outcome = d.out; repaint('impacts'); main.querySelector(`[data-out=${outcome}]`).focus(); }
+  else if (has('unhit')) { w.hits.pop(); save(); repaint('impacts'); }
+  else if (has('cadd')) { w.cards.push({ t: '', d: '', m: 2 }); save(); repaint('cartes'); $('#ct' + (w.cards.length - 1)).focus(); }
+  else if (has('cdel')) { const c = w.cards[+d.cdel]; if ((c.t || c.d) && !confirm('Retirer « ' + (c.t || c.d) + ' » ?')) return; w.cards.splice(+d.cdel, 1); save(); repaint('cartes'); }
+  else if (has('mv')) { const [i, k] = d.mv.split(',').map(Number); [w.cards[i], w.cards[i + k]] = [w.cards[i + k], w.cards[i]]; save(); repaint('cartes'); }
+  else if (has('min')) { const [i, k] = d.min.split(',').map(Number); w.cards[i].m = num(w.cards[i].m + k, 1, 15); save(); repaint('cartes'); main.querySelector(`[data-min="${d.min}"]`).focus(); }
+});
+document.addEventListener('input', e => {
+  const t = e.target, d = t.dataset, w = cur(); if (!w) return;
+  if (d.k) { d.k.startsWith('f.') ? w.f[d.k.slice(2)] = t.value : w[d.k] = t.value; if (d.k === 'titre') { $('#ficheT').textContent = title(w); main.querySelector('.cues').innerHTML = cues(w); } if (d.k === 'mot') report(w); }
+  else if (d.n) w.items[d.n].t = t.value;
+  else if (d.c) { const [i, k] = d.c.split(','); w.cards[i][k] = t.value; }
+  else if ('whoText' in d) w.who = t.value.split(/,|;|\bet\b/).map(x => x.trim()).filter(Boolean);
+  else return;
+  save();
+});
+document.addEventListener('change', e => {
+  const t = e.target, f = t.files?.[0];
+  if (t.dataset.chk) { cur()[t.dataset.chk] = t.checked; save(); }
+  else if (t.id === 'photo' && f) { takePhoto(f); t.value = ''; } else if (t.id === 'recv' && f) { receive(f); t.value = ''; }
+});
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+
+/* Dessin au doigt */
+const remember = w => { undo.push(JSON.stringify(w.items)); if (undo.length > 40) undo.shift(); };
+function point(svg, e) { const r = svg.getBoundingClientRect(), v = svg.viewBox.baseVal; return { x: Math.round(num((e.clientX - r.left) / r.width * v.width, 4, v.width - 4)), y: Math.round(num((e.clientY - r.top) / r.height * v.height, 4, v.height - 4)) }; }
+let drag = null;
+const redraw = () => { const w = cur(), t = document.createElement('template'); t.innerHTML = drawBoard(w, true); $('#board').innerHTML = t.content.firstChild.innerHTML; };
+main.addEventListener('pointerdown', e => {
+  const w = cur(); if (!w || !e.isPrimary) return;
+  const hits = e.target.closest('#hits');
+  if (hits) {
+    e.preventDefault(); const p = point(hits, e);
+    if (p.x < 304) return toast('Le joueur est à gauche. Pose le point de l’autre côté du filet.');
+    if (w.hits.length >= 60) return toast('La carte est pleine.');
+    w.hits.push({ ...p, r: outcome }); save(); return repaint('impacts');
+  }
+  const svg = e.target.closest('#board'); if (!svg) return;
+  e.preventDefault(); document.activeElement?.blur?.();
+  const p = point(svg, e), it = e.target.closest('.it');
+  if (it) { sel = +it.dataset.i; drag = { p, before: JSON.stringify(w.items), o: { ...w.items[sel] } }; }
+  else {
+    if (w.items.length >= 40) return toast('Le dessin est plein. Supprime un élément.');
+    remember(w); const line = ['fleche', 'passe'].includes(tool);
+    w.items.push({ k: tool, ...p, ...(line ? { x2: p.x, y2: p.y } : {}), ...(tool === 'num' ? { t: '' } : {}) }); sel = w.items.length - 1; drag = line ? { line } : { p, o: { ...w.items[sel] }, fresh: true };
+  }
+  svg.setPointerCapture(e.pointerId); redraw();
+});
+main.addEventListener('pointermove', e => {
+  if (!drag) return; const w = cur(), svg = $('#board'); if (!w || !svg) return drag = null;
+  const p = point(svg, e), i = w.items[sel];
+  if (drag.line) { i.x2 = p.x; i.y2 = p.y; }
+  else { const v = svg.viewBox.baseVal, X = [drag.o.x, drag.o.x2 ?? drag.o.x], Y = [drag.o.y, drag.o.y2 ?? drag.o.y], dx = num(p.x - drag.p.x, -Math.min(...X), v.width - Math.max(...X)), dy = num(p.y - drag.p.y, -Math.min(...Y), v.height - Math.max(...Y)); i.x = drag.o.x + dx; i.y = drag.o.y + dy; if (i.x2 !== undefined) { i.x2 = drag.o.x2 + dx; i.y2 = drag.o.y2 + dy; } }
+  redraw();
+});
+const drop = () => {
+  if (!drag) return; const w = cur(), i = w?.items[sel];
+  if (drag.line && i && Math.hypot(i.x2 - i.x, i.y2 - i.y) < 28) { w.items.pop(); undo.pop(); sel = -1; toast('Glisse ton doigt pour tracer une flèche.'); }
+  if (drag.before && drag.before !== JSON.stringify(w.items)) undo.push(drag.before);
+  drag = null; save(); repaint('plan');
+};
+main.addEventListener('pointerup', drop); main.addEventListener('pointercancel', drop);
+
+/* ---------- Démarrage ---------- */
+function openLink() {
+  if (inCarnet || !location.hash.startsWith('#m=')) return false;
+  try {
+    const [id, mid, name, cls, date, adapt] = JSON.parse(unb64(location.hash.slice(3)));
+    let w = S.works.find(x => x.id === id);
+    if (!w) { const m = MISSIONS.get(mid); w = clean({ id, mid, name, cls, date, adapt, cards: Array.from({ length: m?.cartes?.depart || 0 }, () => ({ m: 2 })) }); if (!w) throw 0; S.works.unshift(w); }
+    solo = w.id; view = { page: 'work', id: w.id }; save(); return true;
+  } catch { net('Ce lien de mission est incomplet. Scanne à nouveau le QR code.', true); return false; }
+}
+addEventListener('hashchange', () => location.reload());
+addEventListener('pagehide', () => { if (timer) persist().catch(() => {}); });
+if (inCarnet) {
+  net('Connexion au carnet…'); hero('EPS Autrement', 'Je récupère ta classe.', S.act);
+  Carnet.onStatus(s => net(s.error ? s.text + '. ' + s.error.message : s.text, !!s.error));
+  Carnet.onClose(() => persist());
+  Carnet.start(c => {
+    load(c.state); classe = c;
+    const a = Object.keys(ACTIVITES).find(k => String(c.activity || '').toLowerCase().includes(ACTIVITES[k].nom.toLowerCase())); if (a) S.act = a;
+    net(`Connecté au carnet · ${c.class.name} · ${frDate(c.date)}`); draw();
+  }).catch(e => { net('Le carnet ne répond pas. Ferme puis rouvre l’application. ' + e.message, true); main.innerHTML = ''; });
+} else {
+  try { load(JSON.parse(localStorage.getItem(KEY))); } catch { }
+  openLink(); draw();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+})();

@@ -89,3 +89,6 @@ body.show .une .cols{font-size:24px}body.show .une .chapo{font-size:27px}
 .crit{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 20px;align-items:center;padding:12px 0;border-top:2px solid var(--line)}@media(max-width:600px){.crit{grid-template-columns:1fr}}
 .fiche+section{margin-top:34px}
 .plus+section{margin-top:34px}
+/* Autonomie et contrôle */
+.steps small{display:block;font-weight:500;color:var(--soft);font-size:14px}.stuck summary{cursor:pointer;min-height:32px}.stuck ol{margin:10px 0;padding-left:1.3em}
+.control{border:3px solid var(--field);border-radius:16px;padding:20px 22px;margin-bottom:26px}.control .big{font:700 28px/1.2 "Barlow Condensed","Arial Narrow",sans-serif;margin:12px 0 2px;overflow-wrap:anywhere}.control .row{margin-top:16px}.control+.fiche{margin-top:0}

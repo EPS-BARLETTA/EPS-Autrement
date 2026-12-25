@@ -13,6 +13,10 @@ Chaque tâche a un **apprentissage**, une **application avec la classe** et des 
 
 23 tâches, plus 3 tâches facultatives de jeune reporter. Étapes : préparer, appliquer, ajuster (ou faire le point avec le professeur), rendre compte.
 
+## Autonomie et contrôle
+
+Par défaut, l'élève travaille seul du début à la fin : consignes, critères, aide « Je suis bloqué », vérification de sa sécurité. Dès le départ, il sait que son travail est relevé. À la fin, le professeur voit l'essentiel (trace du travail, ce que l'élève a appris, sa question) et choisit « Valider » ou « À compléter ». La validation avant application reste possible, au choix.
+
 ## Pendant la séance
 
 1. Faire l'appel dans Mon Carnet EPS, puis ouvrir EPS Autrement : les dispensés du jour sont déjà là.

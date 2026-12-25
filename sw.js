@@ -1,4 +1,4 @@
-const CACHE = 'eps-autrement-5';
+const CACHE = 'eps-autrement-6';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'missions.js', 'carnet-bridge.js', 'cycle-qr.js', 'jsQR.js', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png', 'icone-512.png', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('eps-autrement-') && x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));

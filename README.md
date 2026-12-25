@@ -10,7 +10,9 @@ Donner une vraie place à l'élève dispensé de pratique.
 | L'élève | observe, décide, propose | crée, fait essayer, améliore | enquête, écrit, fait relire |
 | La classe | reçoit de l'aide ou une réponse | essaie et réutilise | se reconnaît dans le récit |
 
-24 missions : 6 d'aide, 15 de création (3 par sport) et 3 de jeune reporter. Sports : escalade, acrosport, badminton, pickleball, ultimate.
+28 missions : 4 secrètes, 6 d'aide, 15 de création (3 par sport) et 3 de jeune reporter. Sports : escalade, acrosport, badminton, pickleball, ultimate.
+
+**Ce qui donne envie :** la mission arrive sous enveloppe, l'élève peut tirer une carte imprévu, et les missions secrètes se terminent par une révélation que la classe doit deviner. Le professeur connaît toujours la mission.
 
 Chaque travail reçoit une **réponse du professeur** : appliqué, prévu, gardé ou refusé avec une explication. Ce qui concerne des groupes ou des élèves en difficulté reste sur l'écran du professeur et n'apparaît pas dans la version montrée à la classe.
 

@@ -210,7 +210,42 @@ const ACTIVITES = {
         outils: ['textes', 'plan'], palette: ['num', 'a', 'b', 'fleche', 'objet'], aideNum: 'Ex. : On démarre ici.', min: 3,
         champs: [['fait', 'Ce qu’on a fait', 'Ex. : on a appris à se reposer en pleine voie', 2], ['cle', 'Le truc à retenir', 'Ex. : bras tendus, on respire, on repart', 2], ['dur', 'Ce qui a coincé pour beaucoup', 'Ex. : lâcher une main', 2], ['pret', 'Pour être prêt la prochaine fois', 'Ex. : choisis déjà ta voie', 2]],
         essai: 'Fais lire ton message à un camarade présent. Un absent comprendrait-il sans toi ?',
-        lycee: 'Écris-le sous la forme qui te ressemble : message, liste, mini-dialogue.' }] }
+        lycee: 'Écris-le sous la forme qui te ressemble : message, liste, mini-dialogue.' }] },
+  /* Missions secrètes : un secret, un enjeu, une révélation devant la classe. Le professeur est toujours au courant. */
+  secret: {
+    nom: 'Mission secrète',
+    securite: 'Reste hors de la zone de pratique et ne distrais jamais quelqu’un qui grimpe, assure, porte ou pare. En cas de danger, tu oublies ta mission et tu parles tout de suite.',
+    missions: [
+      { id: 'sec-infiltre', role: 'Agent infiltré', titre: 'L’infiltré', secret: 'Quelque chose a changé pendant ce cours. Qui a une idée ?',
+        cadeau: 'Il fait bouger l’ambiance du cours sans que personne ne sache d’où ça vient.',
+        brief: ['Choisis un objectif secret qui fait du bien au groupe.', 'Agis sans te faire repérer. Si on te questionne, reste mystérieux.', 'Si quelqu’un est gêné, tu arrêtes : un bon agent ne met personne mal à l’aise.'],
+        aide: ['Objectifs possibles', ['Faire s’encourager trois élèves qui ne se parlent jamais', 'Lancer un geste ou un cri que les autres reprennent sans le savoir', 'Redonner le sourire à un groupe découragé', 'Obtenir cinq « merci » sans jamais les demander']],
+        outils: ['textes'], verif: true, accord: 'Le professeur connaît mon objectif et il est d’accord.',
+        champs: [['objectif', 'Mon objectif secret', 'Une seule chose, que tu pourras vérifier', 2], ['tactique', 'Ma première action', 'Discrète et simple', 2]],
+        essai: 'À toi de jouer. Agis, observe, et garde ton visage impassible.',
+        mots: { t1: 'Sur le terrain, incognito', qui: 'Qui as-tu réussi à entraîner ?', plus: ['Ce qui a changé', 'Ex. : deux groupes se sont mis à s’applaudir'], moins: ['Le moment où tu as failli être découvert', 'Ex. : Zoé m’a demandé pourquoi je souriais'], t2: 'Deuxième tentative', p2: 'Un agent change de tactique quand il le faut. Quelle est la tienne ?', change: ['Ma nouvelle tactique', 'Ex. : je passe par quelqu’un que tout le monde écoute'] } },
+      { id: 'sec-prono', role: 'Devin', titre: 'Le pari scellé', secret: 'Trois paris ont été scellés avant le début. Tombés justes, ou complètement à côté ?', pari: true, min: 6, idees: 'PARIS',
+        cadeau: 'Il scelle trois paris sur la séance. La classe découvre à la fin s’il avait vu juste.',
+        brief: ['Écris trois questions sur ce qui va se passer aujourd’hui.', 'Parie une réponse précise pour chacune.', 'On parie sur le jeu, jamais sur la réussite ou l’échec d’une personne.'],
+        outils: ['textes'],
+        champs: [['q1', 'Question 1', 'Facile', 1], ['p1', 'Mon pari', 'Un nombre, un mot, une réponse nette', 1], ['q2', 'Question 2', 'Plus risquée', 1], ['p2', 'Mon pari', 'Sois précis', 1], ['q3', 'Question 3', 'Complètement folle', 1], ['p3', 'Mon pari', 'Ose', 1]],
+        live: [['r1', 'Réalité 1', 'Ce qui s’est vraiment passé', 1], ['r2', 'Réalité 2', 'Ce qui s’est vraiment passé', 1], ['r3', 'Réalité 3', 'Ce qui s’est vraiment passé', 1]],
+        essai: 'Tes paris sont scellés : impossible de les changer. Mène l’enquête et note la réalité.',
+        mots: { t1: 'La vérité, rien que la vérité', qui: 'Qui a vérifié avec toi ?', plus: ['Le moment où tu as compris que tu avais raison… ou tort', 'Ex. : au 23e échange, j’ai su que c’était perdu'], t2: 'Qu’est-ce qui t’a surpris ?', p2: 'Un pari raté apprend souvent plus qu’un pari gagné.', change: ['Ce que je n’avais pas vu venir', 'Ex. : les plus calmes ont tenu le plus longtemps'] } },
+      { id: 'sec-maitre', role: 'Maître du jeu', titre: 'Les cartes événement', secret: 'Trois cartes. Personne ne sait ce qu’elles cachent, sauf une personne.', idees: 'EVENEMENTS',
+        cadeau: 'Il invente trois événements et les déclenche en plein cours, à ton signal.',
+        brief: ['Crée trois cartes qui changent le jeu pendant quelques minutes.', 'Garde-les secrètes jusqu’au moment de les lancer.', 'Annonce-les comme un vrai animateur : pause, regard, puis tu lâches la règle.'],
+        outils: ['cartes'], verif: true, accord: 'Le professeur a vu mes cartes et me dira quand les lancer.',
+        cartes: { nom: 'Carte', titre: 'Le nom de l’événement', exT: 'Ex. : Tempête sur le terrain', detail: 'Ce qui change', exD: 'Ex. : pendant 3 minutes…', depart: 3 },
+        essai: 'Au signal du professeur, lance ta première carte. Laquelle fait le plus réagir ?',
+        mots: { t1: 'C’est toi qui déclenches', qui: 'Qui a joué ta carte ?', plus: ['La réaction que tu n’oublieras pas', 'Ex. : tout le monde a crié en même temps'], moins: ['Ce que tu n’avais pas prévu', 'Ex. : ils ont trouvé une astuce pour contourner la règle'], t2: 'Rends ta carte encore plus forte' } },
+      { id: 'sec-muet', role: 'Coach muet', titre: 'Pas un mot', secret: 'Pendant tout ce temps, qu’est-ce qu’on essayait de vous dire ?',
+        cadeau: 'Il aide un groupe à progresser sans prononcer un seul mot.',
+        brief: ['Choisis avec le professeur ce que le groupe doit réussir.', 'Prépare tes gestes et tes dessins : ce sont tes seules armes.', 'Pas un mot, sauf danger. Là, tu parles tout de suite.'],
+        outils: ['textes', 'plan'], palette: ['num', 'a', 'b', 'fleche', 'objet'], aideNum: 'Pour toi seul : ce que ce point veut dire',
+        champs: [['objectif', 'Ce qu’ils doivent comprendre', 'Ex. : se replacer au centre après la frappe', 1], ['gestes', 'Mon code secret de gestes', 'Ex. : deux mains ouvertes = recule', 3]],
+        essai: 'Retrouve ton groupe. Tu te tais, tu montres, tu dessines. Combien de temps avant qu’ils comprennent ?',
+        mots: { t1: 'Silence absolu', qui: 'Qui a compris ?', plus: ['Le geste qui a tout débloqué', 'Ex. : j’ai mimé un ressort'], moins: ['Le plus gros malentendu', 'Ex. : ils ont cru que je voulais de l’eau'], t2: 'Un seul geste à changer' } }] }
 };
 /* Aménagements : ils changent les conseils donnés, jamais la valeur du travail. */
 const AMENAGEMENTS = {
@@ -233,3 +268,10 @@ const COMMANDES = {
 const RDV = ['Dans 10 minutes', 'À la moitié de la séance', 'Avant le prochain changement', '10 minutes avant la fin'];
 /* Le professeur répond toujours : c'est ce qui donne du poids au travail. */
 const SUITES = ['Appliqué tout de suite', 'On le fait à la prochaine séance', 'Je le garde pour une autre classe', 'Pas cette fois, et je t’explique pourquoi'];
+/* Idées pour les missions secrètes, selon le sport. */
+const IDEES = {
+  PARIS: ['Idées de paris', { escalade: ['Combien de voies seront terminées aujourd’hui ?', 'Quelle couleur de voie sera la plus essayée ?'], acro: ['Combien de pyramides tiendront du premier coup ?', 'Quel thème reviendra le plus ?'], badminton: ['Combien de frappes dans le plus long échange ?', 'Combien de volants finiront dans le filet en 5 minutes ?'], pickleball: ['Combien de coups dans le plus long échange ?', 'Combien de fautes dans la cuisine en 5 minutes ?'], ultimate: ['Combien de passes dans la plus longue série ?', 'Combien de points marqués en tout ?'] }],
+  EVENEMENTS: ['Idées de cartes', { escalade: ['Pieds de velours : on grimpe sans faire de bruit avec les pieds', 'Grand ralenti : chaque mouvement dure trois secondes', 'Baptême : chaque cordée donne un nom à sa voie'], acro: ['Miroir : l’entrée en scène se fait en symétrie', 'Ralenti : les déplacements se font au ralenti', 'Statue : une position de fin que personne n’attend'], badminton: ['Or : un amorti gagnant vaut deux points', 'Monde à l’envers : on sert de l’autre main', 'Alliance : on marque ensemble en tenant 15 frappes'], pickleball: ['Patience : huit frappes avant de pouvoir marquer', 'Trésor : toucher la cible vaut trois points', 'Échange : les partenaires changent à chaque point'], ultimate: ['Tous pour un : chacun touche le disque avant de marquer', 'Silence : deux minutes sans parler', 'Éclair : le prochain point vaut double'] }]
+};
+/* Cartes imprévu : l'élève choisit d'en tirer une, ou non. */
+const IMPREVUS = ['Résume ton travail en six mots, pas un de plus.', 'Fais expliquer ton idée par quelqu’un d’autre. A-t-il vraiment compris ?', 'Trouve une personne qui n’est pas d’accord et sers-toi de son idée.', 'Convaincs ton professeur en vingt secondes, montre en main.', 'Explique ton idée une fois sans dire un mot.', 'Change un élément au hasard et regarde ce qui se passe.', 'Donne à ta création un nom que tout le monde retiendra.', 'Demande de l’aide à quelqu’un à qui tu ne parles jamais.', 'Fais participer le plus discret de la classe, s’il est d’accord.', 'Présente ton travail comme une bande-annonce de film.'];

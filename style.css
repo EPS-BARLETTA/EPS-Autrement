@@ -56,7 +56,7 @@ body.show .hero,body.show .net,body.show .noshow{display:none!important}body.sho
 /* Fenêtres */
 dialog{border:0;border-radius:18px;padding:22px;width:min(560px,94vw);max-height:92dvh;color:inherit}dialog::backdrop{background:#071f22b8}
 dialog canvas{display:block;width:min(100%,50dvh);margin:14px auto;image-rendering:pixelated}
-#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#071f22;color:#fff;border-radius:12px;padding:12px 18px;max-width:92vw;z-index:9;pointer-events:none;font-weight:600}
+#toast{width:max-content;position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#071f22;color:#fff;border-radius:12px;padding:12px 18px;max-width:92vw;z-index:9;pointer-events:none;font-weight:600}
 @media(max-width:760px){.duo{grid-template-columns:1fr}.list>li{grid-template-columns:1fr}.hero .in{grid-template-columns:1fr}.hero:not(.mini) svg{max-height:150px}.hero.mini svg{display:none}.miss{grid-template-columns:1fr}.miss button{grid-row:auto;grid-column:1;margin-top:10px}.steps button{font-size:15px;line-height:1.2}}
 @media print{@page{size:A4 landscape;margin:12mm}.hero,.net,.noshow,#toast{display:none!important}main{padding:0}.fiche{break-inside:avoid}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -102,3 +102,5 @@ body.show .une .cols{font-size:24px}body.show .une .chapo{font-size:27px}
 .tap{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:14px 0;border-top:2px solid var(--line);margin-top:12px}.tap b{grid-column:1/-1}.tap button{min-height:64px;justify-content:space-between;font-size:18px}.tap span{font:700 34px/1 "Barlow Condensed","Arial Narrow",sans-serif}.tap .yes{border-color:var(--ok)}.tap .no{border-color:var(--coral)}
 @media(max-width:760px){.duo.tool{grid-template-columns:1fr}.side{padding:10px}.rank{font-size:15px}.rank th,.rank td{padding:8px 3px}}
 @media(min-width:760px){.fams{grid-template-columns:repeat(3,minmax(0,1fr))}.fams button{min-height:84px}}
+.act1 h2{margin-bottom:12px}.act2{margin-top:30px}.sport{color:var(--field);font-size:20px}
+#how{margin:0 0 14px}#how p:not(.cmd){font-weight:500;margin-top:4px}#how+.pal{margin-top:4px}

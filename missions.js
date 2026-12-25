@@ -274,7 +274,7 @@ ACTIVITES.roles = {
       reco: ['Mon conseil le plus utile, et pourquoi', 'Ex. : montrer le geste marche mieux que l’expliquer'] },
     { id: 'rol-conseil', role: 'Observateur-conseiller', titre: 'Observer et conseiller', tenir: 'compte',
       cadeau: 'Il compte ce qu’il voit, donne un conseil et vérifie s’il marche.',
-      brief: ['Choisis un élève volontaire et trois points à observer.', 'Compte pendant quelques minutes, puis donne un seul conseil.', 'Compte à nouveau : ton conseil a-t-il marché ?'],
+      brief: ['Choisis un élève volontaire et trois points à observer.', 'Note au moins 5 observations : à chaque action vue, « Réussi » ou « À revoir ». Puis donne un seul conseil.', 'Compte à nouveau : ton conseil a-t-il marché ?'],
       reco: ['Ce que mes relevés montrent', 'Ex. : il réussit plus souvent quand il regarde son pied'] }]
 };
 /* Règles essentielles. Le professeur peut en décider autrement : il a toujours le dernier mot. */

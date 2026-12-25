@@ -18,7 +18,7 @@ const str = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
 /* ---------- Données ---------- */
 let S = { v: 2, act: 'escalade', fam: 'observer', classe: '4e', works: [], custom: [] };
 let classe = null;                       // contexte reçu du carnet
-let view = { page: 'prof' }, tool = 'num', sel = -1, undo = [], outcome = 'g', solo = null, showing = false;
+let view = { page: 'prof' }, tool = 'num', sel = -1, undo = [], outcome = 'g', solo = null, showing = false, sure = !inCarnet;   // sure : l'activité vient de la séance ou a été choisie
 
 const num = (x, a, b) => Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : a;
 /* Tâches écrites par le professeur. Les caractères qui feraient du code sont remplacés : ces textes sont affichés tels quels. */
@@ -89,7 +89,7 @@ function persist() {
 }
 const save = () => { clearTimeout(timer); timer = setTimeout(() => persist().catch(() => {}), 500); };
 function net(text, bad) { const n = $('#net'); n.hidden = !text; n.classList.toggle('bad', !!bad); n.firstElementChild.textContent = text; }
-let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, 3200); }
+let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, Math.max(3200, t.length * 60)); }
 const cur = () => S.works.find(w => w.id === view.id);
 const student = w => classe?.students.find(s => s.id === w.sid);
 
@@ -177,7 +177,7 @@ function roleSum(w) {
   const m = mission(w), j = w.jeu;
   if (m.tenir === 'match') return plural(matchs(j).length, 'match arbitré', 'matchs arbitrés');
   if (m.tenir === 'poule') return `${played(j)} scores notés sur ${j.eq.length * (j.eq.length - 1) / 2}, ${j.eq.length} joueurs ou équipes`;
-  if (m.tenir === 'compte') return `${plural(vus(j).length, 'élève observé', 'élèves observés')}, ${plural(vus(j).reduce((n, x) => n + x.av.length + x.ap.length, 0), 'action relevée', 'actions relevées')}`;
+  if (m.tenir === 'compte') return `${plural(vus(j).length, 'élève observé', 'élèves observés')}, ${plural(vus(j).reduce((n, x) => n + x.av.length + x.ap.length, 0), 'observation notée', 'observations notées')}`;
   return used(w).length + (m.id === 'rol-coach' ? ' conseils suivis' : ' passages jugés');
 }
 const inp = (k, label, ph, val, max = 40) => `<label class="t" for="j-${k}">${label}</label><input type="text" id="j-${k}" data-j="${k}" maxlength="${max}" autocomplete="off" placeholder="${esc(ph)}" value="${esc(val)}">`;
@@ -209,18 +209,21 @@ function pouleUI(j) {
   ${rest.length ? `<p class="soft" style="margin-top:10px">Au repos ou à l’arbitrage : ${esc(rest.join(', '))}</p>` : ''}${nx ? `<p class="box gift"><b>Ensuite</b><br>${nx.map(([a, b]) => esc(j.eq[a]) + ' contre ' + esc(j.eq[b])).join(' · ')}</p>` : ''}
   <div class="row" style="margin-top:14px"><button data-rot="-1" ${j.rot ? '' : 'disabled'}>Rotation précédente</button><button data-rot="1" ${nx ? '' : 'disabled'}>Rotation suivante</button></div><h2 style="margin:30px 0 8px">Classement</h2><div id="rank">${tableUI(j)}</div>`;
 }
-function compteUI(j) {
+/* Combien d'observations sur les cinq demandées, toujours visible. */
+const howCount = (j, sport) => { const n = (j.t ? j.ap : j.av).length, who = esc(j.n.trim() || 'ton camarade'), see = { escalade: 'grimper', acro: 'travailler sa figure' }[sport] || 'jouer';
+  return `<div class="box press" id="how"><b>${j.t ? 'Recompte pour voir si ton conseil marche' : 'Comment faire'}</b><p>Regarde ${who} ${see}. Chaque fois que tu vois une de ces actions, touche « Réussi » ou « À revoir ». Une touche, c’est une observation.</p><p class="cmd">${n} ${n > 1 ? 'observations' : 'observation'}${j.t ? '' : n < 5 ? ' sur 5 minimum' : ' : c’est suffisant, tu peux continuer'}</p></div>`; };
+function compteUI(j, sport) {
   const h = j.t ? j.ap : j.av;
-  return `<div class="row pal" role="group" aria-label="Moment de l’observation"><button data-tour="0" aria-pressed="${!j.t}">1. Avant mon conseil</button><button data-tour="1" aria-pressed="${!!j.t}">2. Après mon conseil</button></div>${inp('n', 'Élève observé', 'Prénom', j.n)}
+  return `${howCount(j, sport)}<div class="row pal" role="group" aria-label="Moment de l’observation"><button data-tour="0" aria-pressed="${!j.t}">1. Avant mon conseil</button><button data-tour="1" aria-pressed="${!!j.t}">2. Après mon conseil</button></div>${inp('n', 'Élève observé', 'Prénom', j.n)}
   ${j.cr.map((c, i) => c.trim() ? `<div class="tap"><b>${esc(c)}</b><button class="yes" data-tap="${i * 2 + 1}">Réussi <span>${taps(h, i)[0]}</span></button><button class="no" data-tap="${i * 2}">À revoir <span>${taps(h, i)[1]}</span></button></div>` : '').join('')}<div class="row under"><button data-untap ${h ? '' : 'disabled'}>Annuler le dernier</button></div><div class="box gift" id="lecture" role="status">${compteRead(j)}</div>
   <label class="t" for="j-cs">Mon conseil, un seul</label><input type="text" id="j-cs" data-j="cs" maxlength="200" placeholder="Ex. : regarde ton pied jusqu’à ce qu’il soit posé" value="${esc(j.cs)}"><button data-autre style="margin-top:16px" ${j.av && j.fini.length < 8 ? '' : 'disabled'}>Observer un autre élève</button>${j.fini.length ? `<p class="soft" style="margin-top:10px">Déjà observés : ${esc(j.fini.map(x => x.n || 'Élève').join(', '))}</p>` : ''}`;
 }
 function compteRead(j) {
-  if (!j.av) return 'Touche « Réussi » ou « À revoir » à chaque action. Tes relevés s’affichent ici.';
+  if (!j.av) return 'Tes résultats s’afficheront ici.';
   const l = j.cr.map((c, i) => ({ c, a: pct(taps(j.av, i)), b: pct(taps(j.ap, i)), n: taps(j.av, i) })).filter(x => x.c.trim() && x.a !== null), low1 = [...l].sort((x, y) => x.a - y.a)[0];
   return l.map(x => `${esc(x.c)} : <b>${x.n[0]} sur ${x.n[0] + x.n[1]}</b>${x.b !== null ? `, puis <b>${x.b} %</b> au lieu de ${x.a} %` : ''}`).join('<br>') + (!j.ap && low1 ? `<br>Point à travailler d’abord : ${esc(low(low1.c))}.` : '');
 }
-const jeuUI = w => ({ match: matchUI, poule: pouleUI, compte: compteUI })[mission(w).tenir]?.(w.jeu) ?? rowsUI(w);
+const jeuUI = w => ({ match: matchUI, poule: pouleUI, compte: compteUI })[mission(w).tenir]?.(w.jeu, w.sport) ?? rowsUI(w);
 const repaintJeu = (w, focus) => { main.querySelector('[data-part=jeu]').innerHTML = jeuUI(w); if (focus) main.querySelector(focus)?.focus({ preventScroll: true }); };
 function roleReady(w, to) {
   const m = mission(w), j = w.jeu;
@@ -229,7 +232,7 @@ function roleReady(w, to) {
   if (m.tenir === 'compte' && !j.cr.some(x => x.trim())) return ['Écris au moins un point à observer.', 0];
   if (m.tenir === 'lignes' && !w.f.objectif.trim()) return ['Remplis d’abord la case.', 0];
   if (to < 2) return null;
-  const why = m.tenir === 'match' ? !matchs(j).length && 'Arbitre au moins un match.' : m.tenir === 'poule' ? !played(j) && 'Note au moins un score.' : m.tenir === 'compte' ? (!vus(j).some(x => x.av.length >= 5) && 'Relève au moins 5 actions.') : used(w).length < m.suivi.min && `Il te manque des lignes : ${used(w).length} sur ${m.suivi.min}. Écris le nom et choisis un état.`;
+  const why = m.tenir === 'match' ? !matchs(j).length && 'Arbitre au moins un match.' : m.tenir === 'poule' ? !played(j) && 'Note au moins un score.' : m.tenir === 'compte' ? (!vus(j).some(x => x.av.length >= 5) && `Tu as noté ${plural(j.av.length, 'observation', 'observations')}, il en faut au moins 5. Regarde encore et touche « Réussi » ou « À revoir » à chaque action vue.`) : used(w).length < m.suivi.min && `Il te manque des lignes : ${used(w).length} sur ${m.suivi.min}. Écris le nom et choisis un état.`;
   return why ? [why, 1] : null;
 }
 function workRole(w) {
@@ -299,7 +302,7 @@ const STATE = ['Prépare', 'Applique', 'Ajuste', 'Rend compte'];
 const stateOf = w => mission(w).tenir && !w.done ? 'Pas encore rendu · ' + ['prépare', 'tient son rôle', '', 'rend compte'][w.step] : w.done ? (w.verdict === 'ok' ? 'Validé' : w.verdict === 'todo' ? 'À compléter' : 'Rendu, à contrôler') : 'Pas encore rendu · ' + (live(w) ? ['prépare', 'applique', 'conclut', 'rend compte'] : ['prépare', 'applique', 'ajuste', 'rend compte'])[w.step];
 function workRow(w) {
   const m = mission(w);
-  return `<li><div><b>${esc(w.name)}</b><br><span class="soft">${esc(w.cls)} · ${ACTIVITES[terrain(w)].nom} · ${frDate(w.date)}</span></div><div>${w.opts.length ? 'Tâche au choix de l’élève' : m.titre}${title(w) !== m.titre ? ' : ' + esc(title(w)) : ''}<br><span class="${w.done ? 'ok' : 'role'}">${stateOf(w)}</span>${w.rdv && w.rdv !== RDV[0] && !w.done ? `<br><span class="soft">Point ensemble : ${esc(low(w.rdv))}</span>` : ''}</div><div class="row"><button class="${w.done && !w.verdict ? 'go' : ''}" data-open="${w.id}">${w.done ? (w.verdict ? 'Voir' : 'Contrôler') : 'Ouvrir'}</button>${w.done ? '' : `<button data-qr="${w.id}">QR code</button>`}</div></li>`;
+  return `<li><div><b>${esc(w.name)}</b><br><span class="soft">${esc(w.cls)} · ${frDate(w.date)}</span></div><div><b class="sport">${ACTIVITES[terrain(w)].nom}</b><br>${w.opts.length ? 'Tâche au choix de l’élève' : m.titre}${title(w) !== m.titre ? ' : ' + esc(title(w)) : ''}<br><span class="${w.done ? 'ok' : 'role'}">${stateOf(w)}</span>${w.rdv && w.rdv !== RDV[0] && !w.done ? `<br><span class="soft">Point ensemble : ${esc(low(w.rdv))}</span>` : ''}</div><div class="row"><button class="${w.done && !w.verdict ? 'go' : ''}" data-open="${w.id}">${w.done ? (w.verdict ? 'Voir' : 'Contrôler') : 'Ouvrir'}</button>${w.done ? '' : `<button data-qr="${w.id}">QR code</button><button data-change="${w.id}">Changer</button>`}</div></li>`;
 }
 function prof() {
   const d = classe?.date || today(), a = S.act;
@@ -340,8 +343,10 @@ function edit() {
 const famMissions = () => S.fam === 'reporter' ? ACTIVITES.reporter.missions : [...CATEGORIES[S.fam]].map(k => MISSIONS.get(k)).filter(m => !m.retire && (!m.pour || m.pour.includes(S.act)) && (!SPORTS.includes(m.act) || m.act === S.act)).sort((a, b) => SPORTS.includes(b.act) - SPORTS.includes(a.act));
 const freeOnes = () => famMissions().filter(m => !m.commande);
 function assign() {
-  const p = view.who; hero('Une tâche pour ' + p.name, 'Quelle place veux-tu lui donner aujourd’hui ?', S.fam === 'reporter' ? 'reporter' : S.act, true);
-  main.innerHTML = `<div class="row" role="group" aria-label="Activité">${SPORTS.map(k => `<button data-act="${k}" aria-pressed="${k === S.act}">${ACTIVITES[k].nom}</button>`).join('')}</div>
+  const p = view.who; hero((p.old ? 'Changer la tâche de ' : 'Une tâche pour ') + p.name, p.old ? 'La nouvelle remplacera l’ancienne. Il devra scanner le nouveau code.' : 'Choisis l’activité, puis la tâche.', S.fam === 'reporter' ? 'reporter' : S.act, true);
+  const acts = `<section class="act1"><h2>1. Quelle activité ?</h2><div class="row" role="group" aria-label="Activité">${SPORTS.map(k => `<button data-act="${k}" aria-pressed="${sure && k === S.act}">${ACTIVITES[k].nom}</button>`).join('')}</div></section>`;
+  if (!sure) { main.innerHTML = acts + '<p class="soft" style="margin-top:14px">Choisis l’activité de la classe : les tâches s’affichent ensuite.</p><div class="row end"><button data-home>Retour</button></div>'; return; }
+  main.innerHTML = `${acts}<h2 class="act2">2. Quelle tâche en ${low(ACTIVITES[S.act].nom)} ?</h2>
   <div class="fams" role="group" aria-label="Type de tâche">${Object.entries(FAMILLES).map(([k, x]) => `<button data-fam="${k}" aria-pressed="${k === S.fam}"><b>${x[0]}</b><span>${x[1]}</span></button>`).join('')}</div>
   <section style="margin-top:8px">${S.fam === 'perso' ? customList(true) : famMissions().map(m => `<article class="miss"><p class="role">${m.role}</p><h3>${m.titre}</h3><p class="soft">${m.cadeau}${m.classe ? `<br><b>Pour la classe :</b> ${m.classe}` : ''}<br><b>Il apprend à</b> ${m.apprend}.</p><button class="go" data-give="${m.id}">${m.commande ? 'Préciser la demande' : 'Confier'}</button></article>`).join('')}
   ${S.fam === 'perso' || freeOnes().length < 2 ? '' : `<div class="miss"><h3>Il choisit lui-même</h3><p class="soft">Il compare ${freeOnes().length} tâches sur son iPad et en retient une.</p><button data-free>Le laisser choisir</button></div>`}</section>
@@ -530,10 +535,11 @@ async function link(w) {
 }
 let lastLink = '';
 function modal(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); }
+const recap = w => `<p class="box press" id="recap"><b>${ACTIVITES[terrain(w)].nom}</b><br>${w.opts.length ? 'Tâche au choix de l’élève' : mission(w).titre}</p>`;
 async function qr(w) {
   const here = `<button data-open="${w.id}">Utiliser cet iPad</button>`;
-  try { lastLink = await link(w); } catch { return modal(`<h2 id="dlgT">La tâche de ${esc(w.name)}</h2><p style="margin:10px 0 18px">Cet iPad est trop ancien pour partager par QR code une tâche écrite par toi.</p><div class="row">${here}<button data-close>Plus tard</button></div>`); }
-  modal(`<h2 id="dlgT">${esc(w.name)} scanne sa tâche</h2><p style="margin-top:8px">Avec l’appareil photo de son iPad. Sa page s’ouvre, et il n’a pas accès à la tienne.</p><canvas id="qrc" aria-label="QR code de la tâche"></canvas><p class="soft">Tu peux ensuite lancer une autre application pour la classe. À la fin, il touche « Rendre au professeur » : rouvre EPS Autrement et scanne son écran.</p><div class="row end"><div class="row">${here}<button data-copy="${w.id}">Copier le lien</button></div><button class="go" data-close>Fermer</button></div>`);
+  try { lastLink = await link(w); } catch { return modal(`<h2 id="dlgT">La tâche de ${esc(w.name)}</h2>${recap(w)}<p style="margin:10px 0 18px">Cet iPad est trop ancien pour partager par QR code une tâche écrite par toi.</p><div class="row">${here}<button data-close>Plus tard</button></div>`); }
+  modal(`<h2 id="dlgT">${esc(w.name)} scanne sa tâche</h2>${recap(w)}<p style="margin-top:8px">Avec l’appareil photo de son iPad. Sa page s’ouvre, et il n’a pas accès à la tienne.</p><canvas id="qrc" aria-label="QR code de la tâche"></canvas><p class="soft">Tu peux ensuite lancer une autre application pour la classe. À la fin, il touche « Rendre au professeur » : rouvre EPS Autrement et scanne son écran.</p><div class="row end"><div class="row">${here}<button data-change="${w.id}">Changer</button><button data-copy="${w.id}">Copier le lien</button></div><button class="go" data-close>Fermer</button></div>`);
   try { cycleQR($('#qrc'), lastLink); } catch { $('#qrc').replaceWith('QR code indisponible. Copie le lien.'); }
 }
 /* Retour par QR code : le travail est compressé puis découpé en plusieurs codes qui défilent. */
@@ -650,6 +656,7 @@ function blank(mid, sport, def) {
 function start(who, mid, more = {}) {
   const def = mine().find(d => d.id === mid);
   const w = clean({ id: uid(), sid: who.sid, name: who.name, cls: who.cls, mid, date: classe?.date || today(), adapt: who.adapt, sport: S.act, valid: who.valid ?? def?.verif ?? false, ...(def ? { def } : {}), ...blank(mid, S.act, def), ...more });
+  if (who.old) S.works = S.works.filter(x => x.id !== who.old);
   S.works.unshift(w); save(); view = { page: 'prof' }; draw(); scrollTo(0, 0);
   qr(w);
 }
@@ -662,6 +669,7 @@ document.addEventListener('click', e => {
   if (has('qr')) return qr(S.works.find(x => x.id === d.qr));
   if (has('copy')) return navigator.clipboard.writeText(lastLink).then(() => { b.textContent = 'Lien copié ✓'; }, () => { b.textContent = 'Copie refusée'; });
   if (has('open')) { if (dlg.open) dlg.close(); return go({ page: 'work', id: d.open }); }
+  if (has('change')) { const x = S.works.find(y => y.id === d.change); if (dlg.open) dlg.close(); S.act = terrain(x); sure = true; return go({ page: 'assign', who: { sid: x.sid, name: x.name, cls: x.cls, adapt: [...x.adapt], valid: x.valid, old: x.id } }); }
   if (has('home')) return go({ page: 'prof' });
   if (has('scan')) return scan();
   if (has('lib')) return mine().length ? go({ page: 'lib' }) : go({ page: 'edit', from: { page: 'prof' }, draft: draftOf() });
@@ -684,7 +692,7 @@ document.addEventListener('click', e => {
   if (has('cls')) { S.classe = d.cls; const n = $('#nom').value; save(); draw(); $('#nom').value = n; return main.querySelector('[data-cls][aria-pressed=true]').focus(); }
   if (has('new')) { const n = $('#nom').value.trim(); if (!n) { toast('Écris d’abord le prénom.'); return $('#nom').focus(); } return go({ page: 'assign', who: { sid: '', name: n, cls: S.classe, adapt: [] } }); }
   if (has('pick')) { const s = classe.students.find(x => x.id === d.pick); return go({ page: 'assign', who: { sid: s.id, name: s.name, cls: classe.class.name, adapt: [] } }); }
-  if (has('act')) { S.act = d.act; save(); draw(); return main.querySelector('[data-act][aria-pressed=true]').focus(); }
+  if (has('act')) { S.act = d.act; sure = true; save(); draw(); return main.querySelector('[data-act][aria-pressed=true]').focus(); }
   if (has('valid')) { view.who.valid = d.valid === '1'; return main.querySelectorAll('[data-valid]').forEach(x => x.setAttribute('aria-pressed', String((x.dataset.valid === '1') === view.who.valid))); }
   if (has('adapt')) { const a = view.who.adapt; view.who.adapt = a.includes(d.adapt) ? a.filter(x => x !== d.adapt) : [...a, d.adapt]; return b.setAttribute('aria-pressed', String(!a.includes(d.adapt))); }
   if (has('fam')) { S.fam = d.fam; save(); draw(); return (main.querySelector('.fams [aria-pressed=true]') || main).focus?.(); }
@@ -813,7 +821,7 @@ if (inCarnet) {
   Carnet.onClose(() => persist());
   Carnet.start(c => {
     load(c.state); classe = c; readLib(); saveLib();
-    const a = SPORTS.find(k => String(c.activity || '').toLowerCase().includes(ACTIVITES[k].nom.toLowerCase())); if (a) S.act = a;
+    const a = SPORTS.find(k => String(c.activity || '').toLowerCase().includes(ACTIVITES[k].nom.toLowerCase())); if (a) { S.act = a; sure = true; }
     net(`Connecté au carnet · ${c.class.name} · ${frDate(c.date)}`); draw();
     // Travaux du jour déjà terminés : leur bilan rejoint la fiche si le carnet ne l'avait pas encore.
     S.works.filter(w => w.done && w.date === c.date).forEach(report);

@@ -1,22 +1,17 @@
 # EPS Autrement
 
-Donner une vraie place à l'élève dispensé de pratique.
+Des tâches à appliquer pour l'élève dispensé de pratique : il continue d'apprendre l'activité, et son travail sert à la séance.
 
-**La règle pour accepter une mission : si cet élève n'était pas là, il manquerait quelque chose à la séance.**
+Chaque tâche a un **apprentissage**, une **application avec la classe** et des **critères de réussite**. L'élève se vérifie, écrit ce qu'il a appris, puis le professeur valide.
 
-| | Aider la séance | Créer pour la classe | Raconter |
-|---|---|---|---|
-| Le professeur | passe une commande en 10 secondes, puis répond | choisit une création utile au cycle | donne son feu vert |
-| L'élève | observe, décide, propose | crée, fait essayer, améliore | enquête, écrit, fait relire |
-| La classe | reçoit de l'aide ou une réponse | essaie et réutilise | se reconnaît dans le récit |
+| Catégorie | Exemples |
+|---|---|
+| Observer et analyser | repérer les besoins des groupes, plan de match, vérifier des hypothèses |
+| Aider à progresser | point d'aide, expliquer une règle, guider par le geste |
+| Concevoir | construire un exercice, composer un enchaînement, faire évoluer une situation |
+| Organiser et transmettre | préparer un atelier, construire un échauffement, résumé pour les absents |
 
-27 missions : 3 défis, 6 d'aide, 15 de création (3 par sport) et 3 de jeune reporter. Sports : escalade, acrosport, badminton, pickleball, ultimate.
-
-**L'apprentissage d'abord :** chaque mission affiche ce que l'élève apprend (`APPRENDS` dans `missions.js`). Il ne peut pas terminer sans écrire ce qu'il a appris, et cela rejoint sa fiche dans le carnet.
-
-**Le ton :** un enjeu réel et un résultat visible, sans mise en scène. Les défis se terminent par une question posée à la classe, puis la réponse. Un défi en plus est proposé, jamais imposé.
-
-Chaque travail reçoit une **réponse du professeur** : appliqué, prévu, gardé ou refusé avec une explication. Ce qui concerne des groupes ou des élèves en difficulté reste sur l'écran du professeur et n'apparaît pas dans la version montrée à la classe.
+23 tâches, plus 3 tâches facultatives de jeune reporter. Étapes : préparer, appliquer, ajuster (ou faire le point avec le professeur), rendre compte.
 
 ## Pendant la séance
 
@@ -38,7 +33,7 @@ Dans le carnet : Applications → Connecter une application, coller l'adresse, a
 
 ## Écrire ses missions dans l'application
 
-Accueil → Mes missions. Elles sont enregistrées dans l'iPad et avec chaque classe ouverte dans le carnet. « Partager mes missions » crée un fichier à ouvrir sur un autre iPad avec « Recevoir un fichier ».
+Accueil → Mes tâches. Elles sont enregistrées dans l'iPad et avec chaque classe ouverte dans le carnet. « Partager mes tâches » crée un fichier à ouvrir sur un autre iPad avec « Recevoir un fichier ».
 
 ## Modifier les missions d'origine
 

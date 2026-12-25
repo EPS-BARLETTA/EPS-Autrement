@@ -4,10 +4,10 @@ const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&
 const main = $('#main'), dlg = $('#dlg');
 const KEY = 'eps-autrement-v2', FORMAT = 'eps-autrement-1', inCarnet = !!(window.Carnet && Carnet.embedded);
 const CLASSES = ['6e', '4e', '2de', '2de A', '1re', 'Term ABCDE', 'Term FGHI'];
-const MISSIONS = new Map(Object.entries(ACTIVITES).flatMap(([a, x]) => x.missions.map(m => [m.id, Object.assign(m, { act: a, apprend: APPRENDS[m.id] || '' })])));
+const MISSIONS = new Map(Object.entries(ACTIVITES).flatMap(([a, x]) => x.missions.map(m => [m.id, Object.assign(m, { act: a, apprend: APPRENDS[m.id] || '', criteres: CRITERES[m.id] || [], cat: Object.keys(CATEGORIES).find(k => CATEGORIES[k].includes(m.id)) || '' })])));
 const mission = w => w.def ? expand(w.def) : MISSIONS.get(w.mid), act = w => ACTIVITES[w.def ? w.sport : mission(w).act];
 const SPORTS = Object.keys(ACTIVITES).filter(k => !['reporter', 'assistant', 'secret'].includes(k));
-const FAMILLES = { assistant: ['Aider la séance', 'Il rend un vrai service pendant le cours, sur ta commande.'], secret: ['Relever un défi', 'Un enjeu, et un résultat à découvrir avec la classe.'], creer: ['Créer pour la classe', 'Il fabrique quelque chose que la classe essaie.'], reporter: ['Raconter', 'Il devient jeune reporter de la séance.'], perso: ['Mes missions', 'Tes propres idées, écrites en deux minutes.'] };
+const FAMILLES = { observer: ['Observer et analyser', 'Relever des faits, en tirer un conseil.'], aider: ['Aider à progresser', 'Expliquer un geste, une règle, une voie.'], concevoir: ['Concevoir', 'Construire une situation que la classe applique.'], organiser: ['Organiser et transmettre', 'Préparer, coordonner, partager l’essentiel.'], perso: ['Mes tâches', 'Celles que tu as écrites.'] };
 const terrain = w => SPORTS.includes(mission(w).act) ? mission(w).act : w.sport, live = w => !!mission(w).suivi;
 const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
 const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-') };
@@ -15,12 +15,12 @@ const frDate = d => d.split('-').reverse().join('/');
 const str = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
 
 /* ---------- Données ---------- */
-let S = { v: 2, act: 'escalade', fam: 'assistant', classe: '4e', works: [], custom: [] };
+let S = { v: 2, act: 'escalade', fam: 'observer', classe: '4e', works: [], custom: [] };
 let classe = null;                       // contexte reçu du carnet
-let view = { page: 'prof' }, tool = 'num', sel = -1, undo = [], outcome = 'g', solo = null, showing = false, revealed = false;
+let view = { page: 'prof' }, tool = 'num', sel = -1, undo = [], outcome = 'g', solo = null, showing = false;
 
 const num = (x, a, b) => Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : a;
-/* Missions écrites par le professeur. Les caractères qui feraient du code sont remplacés : ces textes sont affichés tels quels. */
+/* Tâches écrites par le professeur. Les caractères qui feraient du code sont remplacés : ces textes sont affichés tels quels. */
 const OUTILS = { textes: 'Répondre à des questions', plan: 'Dessiner sur le terrain', cartes: 'Ranger des étapes' };
 const plain = (x, n) => str(x, n).replace(/&/g, 'et').replace(/</g, '‹').replace(/>/g, '›').replace(/"/g, '”').replace(/'/g, '’').trim();
 function cleanDef(d) {
@@ -28,7 +28,7 @@ function cleanDef(d) {
   const t = Number.isFinite(d.t) ? d.t : 0; if (d.del === true) return { id: d.id, t, del: true };
   const arr = (x, n, k) => (Array.isArray(x) ? x : []).map(v => plain(v, k)).filter(Boolean).slice(0, n);
   const q = arr(d.questions, 4, 120), outils = Object.keys(OUTILS).filter(o => Array.isArray(d.outils) && d.outils.includes(o) && (o !== 'textes' || q.length));
-  const out = { id: d.id, t, titre: plain(d.titre, 60), role: plain(d.role, 40) || 'Mission spéciale', cadeau: plain(d.cadeau, 140), apprend: plain(d.apprend, 140), brief: arr(d.brief, 3, 140), outils, questions: outils.includes('textes') ? q : [], essai: plain(d.essai, 160), sport: SPORTS.includes(d.sport) ? d.sport : 'tous', verif: d.verif === true };
+  const out = { id: d.id, t, titre: plain(d.titre, 60), role: plain(d.role, 40) || 'Tâche spéciale', cadeau: plain(d.cadeau, 140), apprend: plain(d.apprend, 140), brief: arr(d.brief, 3, 140), outils, questions: outils.includes('textes') ? q : [], essai: plain(d.essai, 160), sport: SPORTS.includes(d.sport) ? d.sport : 'tous', verif: d.verif === true };
   return out.titre && out.cadeau && out.brief.length && outils.length ? out : null;
 }
 const expanded = new WeakMap();
@@ -39,7 +39,7 @@ function expand(d) {
   return expanded.get(d);
 }
 const LIB = 'eps-autrement-missions';
-/* La bibliothèque est commune aux classes de cet iPad : la version la plus récente de chaque mission gagne. */
+/* La bibliothèque est commune aux classes de cet iPad : la version la plus récente de chaque tâche gagne. */
 function mergeLib(list) { for (const raw of Array.isArray(list) ? list.slice(0, 80) : []) { const d = cleanDef(raw); if (!d) continue; const i = S.custom.findIndex(x => x.id === d.id); if (i < 0) S.custom.push(d); else if (d.t > S.custom[i].t) S.custom[i] = d; } }
 function readLib() { try { mergeLib(JSON.parse(localStorage.getItem(LIB))); } catch { } }
 function saveLib() { try { localStorage.setItem(LIB, JSON.stringify(S.custom)); } catch { } save(); }
@@ -63,14 +63,14 @@ function clean(w) {
     items: list(w.items, 40).filter(i => KIND.includes(i?.k)).map(i => ({ k: i.k, x: num(i.x, 0, 600), y: num(i.y, 0, 900), ...(i.k === 'fleche' || i.k === 'passe' ? { x2: num(i.x2, 0, 600), y2: num(i.y2, 0, 900) } : {}), ...(i.k === 'num' ? { t: str(i.t, 160) } : {}) })),
     hits: list(w.hits, 60).filter(h => ['g', 'p', 'n'].includes(h?.r)).map(h => ({ x: num(h.x, 0, 600), y: num(h.y, 0, 350), r: h.r })),
     cards: list(w.cards, 10).map(c => ({ t: str(c?.t, 120), d: str(c?.d, 300), m: num(c?.m, 1, 15) })), photo,
-    imprevu: Number.isInteger(w.imprevu) && IMPREVUS[w.imprevu] ? w.imprevu : -1, impOk: w.impOk === true, accord: w.accord === true, noTry: w.noTry === true, who: list(w.who, 40).map(x => str(x, 40)).filter(Boolean),
-    plus: str(w.plus, 400), moins: str(w.moins, 400), change: str(w.change, 400), appris: str(w.appris, 400), titre: str(w.titre, 80),
+    accord: w.accord === true, noTry: w.noTry === true, who: list(w.who, 40).map(x => str(x, 40)).filter(Boolean),
+    plus: str(w.plus, 400), moins: str(w.moins, 400), auto: list(w.auto, 3).map(x => x === true), crit: list(w.crit, 3).map(x => [0, 1].includes(x) ? x : -1), change: str(w.change, 400), appris: str(w.appris, 400), titre: str(w.titre, 80),
     forts: list(w.forts, 3).filter(x => FORTS.includes(x)), mot: str(w.mot, 200)
   };
 }
 function load(raw) {
   if (!raw || !Array.isArray(raw.works)) return;
-  S = { v: 2, act: SPORTS.includes(raw.act) ? raw.act : 'escalade', fam: Object.hasOwn(FAMILLES, raw.fam) ? raw.fam : 'assistant', classe: str(raw.classe, 40) || '4e', works: raw.works.map(clean).filter(Boolean), custom: [] };
+  S = { v: 2, act: SPORTS.includes(raw.act) ? raw.act : 'escalade', fam: Object.hasOwn(FAMILLES, raw.fam) || raw.fam === 'reporter' ? raw.fam : 'observer', classe: str(raw.classe, 40) || '4e', works: raw.works.map(clean).filter(Boolean), custom: [] };
   mergeLib(raw.custom);
 }
 let timer = 0, saving = Promise.resolve();
@@ -79,10 +79,10 @@ function persist() {
   if (inCarnet) {
     if (!classe) return saving;
     const copy = JSON.parse(JSON.stringify(S));
-    saving = saving.catch(() => {}).then(() => Carnet.storage.set(copy)).then(() => net('Travail enregistré dans le carnet'), e => { net('Non enregistré. ' + (/volumineux/.test(e.message) ? 'Retire une ancienne création avec photo.' : e.message), true); throw e; });
+    saving = saving.catch(() => {}).then(() => Carnet.storage.set(copy)).then(() => net('Travail enregistré dans le carnet'), e => { net('Non enregistré. ' + (/volumineux/.test(e.message) ? 'Retire un ancien travail avec photo.' : e.message), true); throw e; });
     return saving;
   }
-  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { net('Mémoire pleine ou indisponible. Retire une ancienne création avec photo.', true); }
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { net('Mémoire pleine ou indisponible. Retire un ancien travail avec photo.', true); }
   return Promise.resolve();
 }
 const save = () => { clearTimeout(timer); timer = setTimeout(() => persist().catch(() => {}), 500); };
@@ -136,7 +136,7 @@ function drawBoard(w, edit) {
     if (i.k === 'num') n++;
     return `<g class="it ${edit && sel === k ? 'sel' : ''}" data-i="${k}" transform="translate(${i.x} ${i.y})">${i.k === 'objet' ? OBJ[ACTIVITES[terrain(w)].objet] : MARK[i.k](n)}</g>`;
   }).join('');
-  return `<svg class="board" ${edit ? 'id="board"' : ''} viewBox="0 0 600 ${H}" role="img" aria-label="Dessin de la création">${w.photo ? `<image href="${w.photo.src}" width="600" height="${H}"/>` : GROUND[a]}${items}</svg>`;
+  return `<svg class="board" ${edit ? 'id="board"' : ''} viewBox="0 0 600 ${H}" role="img" aria-label="Dessin">${w.photo ? `<image href="${w.photo.src}" width="600" height="${H}"/>` : GROUND[a]}${items}</svg>`;
 }
 const HIT = { g: ['#ffd02e', 'Il marque'], n: ['#fff', 'L’échange continue'], p: ['#ff7a5c', 'Il perd le point'] };
 function drawHits(w, edit) {
@@ -153,69 +153,71 @@ function readHits(w) {
 /* ---------- Écran professeur ---------- */
 const level = c => /^\s*[3-6]/.test(c) ? 'college' : 'lycee';
 function hero(title, text, a, mini) { $('#hero').className = 'hero' + (mini ? ' mini' : ''); $('#hero').innerHTML = `<div class="in"><div><small>EPS Autrement</small><h1>${esc(title)}</h1><p>${esc(text)}</p></div>${scene(a)}</div>`; }
-const STATE = ['Crée', 'Fait essayer', 'Améliore', 'Prépare sa fiche'];
-const stateOf = w => w.done ? (w.suite || w.forts.length || w.mot ? 'Terminé et valorisé' : 'Terminé, il attend ta réponse') : live(w) ? ['Prépare', 'Sur le terrain', 'Attend ta réponse', 'Prépare son annonce'][w.step] : STATE[w.step];
+const STATE = ['Prépare', 'Applique', 'Ajuste', 'Rend compte'];
+const stateOf = w => w.done ? (w.suite || w.forts.length || w.mot ? 'Terminé et valorisé' : 'Terminé, il attend ta réponse') : live(w) ? ['Prépare', 'Applique', 'Attend ta réponse', 'Rend compte'][w.step] : STATE[w.step];
 function workRow(w) {
   const m = mission(w);
-  return `<li><div><b>${esc(w.name)}</b><br><span class="soft">${esc(w.cls)} · ${ACTIVITES[terrain(w)].nom} · ${frDate(w.date)}</span></div><div>${w.opts.length ? 'Mission au choix de l’élève' : m.titre}${title(w) !== m.titre ? ' : ' + esc(title(w)) : ''}<br><span class="${w.done ? 'ok' : 'role'}">${stateOf(w)}</span>${w.rdv && !w.done ? `<br><span class="soft">Point ensemble : ${esc(low(w.rdv))}</span>` : ''}</div><div class="row"><button class="${w.done && !w.suite ? 'go' : ''}" data-open="${w.id}">${w.done ? 'Voir la fiche' : 'Ouvrir'}</button>${w.done ? '' : `<button data-qr="${w.id}">QR code</button>`}</div></li>`;
+  return `<li><div><b>${esc(w.name)}</b><br><span class="soft">${esc(w.cls)} · ${ACTIVITES[terrain(w)].nom} · ${frDate(w.date)}</span></div><div>${w.opts.length ? 'Tâche au choix de l’élève' : m.titre}${title(w) !== m.titre ? ' : ' + esc(title(w)) : ''}<br><span class="${w.done ? 'ok' : 'role'}">${stateOf(w)}</span>${w.rdv && !w.done ? `<br><span class="soft">Point ensemble : ${esc(low(w.rdv))}</span>` : ''}</div><div class="row"><button class="${w.done && !w.suite ? 'go' : ''}" data-open="${w.id}">${w.done ? 'Voir la fiche' : 'Ouvrir'}</button>${w.done ? '' : `<button data-qr="${w.id}">QR code</button>`}</div></li>`;
 }
 function prof() {
   const d = classe?.date || today(), a = S.act;
-  hero(classe ? classe.class.name + ' : à chacun sa création' : 'Dispensé de pratique, pas de séance', 'Sans lui, il manquerait quelque chose à la séance.', a);
+  hero(classe ? classe.class.name + ' : les tâches du jour' : 'Dispensé de pratique, pas de séance', 'Sans lui, il manquerait quelque chose à la séance.', a);
   let who;
   if (classe) {
-    const row = s => { const w = S.works.find(x => x.sid === s.id && x.date === d); return w ? workRow(w) : `<li><div><b>${esc(s.name)}</b></div><div class="soft">${esc(s.status)}</div><div class="row"><button class="go" data-pick="${esc(s.id)}">Choisir une mission</button></div></li>`; };
+    const row = s => { const w = S.works.find(x => x.sid === s.id && x.date === d); return w ? workRow(w) : `<li><div><b>${esc(s.name)}</b></div><div class="soft">${esc(s.status)}</div><div class="row"><button class="go" data-pick="${esc(s.id)}">Choisir une tâche</button></div></li>`; };
     const off = classe.students.filter(s => s.excused || s.status === 'Dispensé'), kit = classe.students.filter(s => s.forgot || s.status === 'Oubli'), rest = classe.students.filter(s => s.active && !kit.includes(s));
     who = `<section><h2>Dispensés aujourd’hui</h2><ul class="list">${off.map(row).join('') || '<li class="soft">Aucun dispensé dans l’appel de cette séance.</li>'}</ul></section>
     ${kit.length ? `<section><h2>Sans affaires</h2><ul class="list">${kit.map(row).join('')}</ul></section>` : ''}
-    <section><details><summary><b>Confier une mission à un autre élève</b></summary><ul class="list">${rest.map(row).join('')}</ul></details></section>`;
-  } else who = `<section><h2>À qui confier une mission ?</h2><div class="duo" style="margin-top:4px"><div><label class="t" for="nom">Prénom</label><input type="text" id="nom" maxlength="30" autocomplete="off" placeholder="Prénom seulement"></div><div><span class="t">Classe</span><div class="row">${CLASSES.map(c => `<button data-cls="${c}" aria-pressed="${c === S.classe}">${c}</button>`).join('')}</div></div></div><button class="go" data-new style="margin-top:18px">Choisir une mission</button><p class="soft" style="margin-top:14px">Avec ton carnet, les dispensés de l’appel arrivent ici tout seuls.</p></section>`;
+    <section><details><summary><b>Confier une tâche à un autre élève</b></summary><ul class="list">${rest.map(row).join('')}</ul></details></section>`;
+  } else who = `<section><h2>À qui confier une tâche ?</h2><div class="duo" style="margin-top:4px"><div><label class="t" for="nom">Prénom</label><input type="text" id="nom" maxlength="30" autocomplete="off" placeholder="Prénom seulement"></div><div><span class="t">Classe</span><div class="row">${CLASSES.map(c => `<button data-cls="${c}" aria-pressed="${c === S.classe}">${c}</button>`).join('')}</div></div></div><button class="go" data-new style="margin-top:18px">Choisir une tâche</button><p class="soft" style="margin-top:14px">Avec ton carnet, les dispensés de l’appel arrivent ici tout seuls.</p></section>`;
   const shown = classe ? S.works.filter(w => !(w.date === d && classe.students.some(s => s.id === w.sid))) : S.works;
   const wait = S.works.filter(w => !w.done).length;
-  main.innerHTML = `<section class="back"><div><h2>Récupérer un travail</h2><p>${wait ? wait + (wait > 1 ? ' missions en cours. ' : ' mission en cours. ') : ''}L’élève touche « Rendre au professeur » sur son iPad, tu scannes son écran.</p></div><div class="row"><button class="go" data-scan>Scanner son QR code</button><label class="file">Recevoir un fichier<input type="file" id="recv" accept=".json,application/json"></label></div></section>` + who + `<section><h2>${classe ? 'Créations des séances passées' : 'Les créations'}</h2><p class="soft" style="margin-top:4px">Elles peuvent resservir : un échauffement, un jeu ou un guide se partage avec toute la classe.</p><ul class="list">${shown.map(workRow).join('') || '<li class="soft">Rien pour le moment.</li>'}</ul></section><section><h2>Mes missions</h2><p class="soft" style="margin:4px 0 14px">${mine().length ? mine().length + (mine().length > 1 ? ' missions écrites' : ' mission écrite') + ' par toi.' : 'Écris tes propres missions, pour tes élèves et ta façon de faire cours.'}</p><button data-lib>${mine().length ? 'Voir et modifier' : 'Écrire une mission'}</button></section>`;
+  main.innerHTML = `<section class="back"><div><h2>Récupérer un travail</h2><p>${wait ? wait + (wait > 1 ? ' tâches en cours. ' : ' tâche en cours. ') : ''}L’élève touche « Rendre au professeur » sur son iPad, tu scannes son écran.</p></div><div class="row"><button class="go" data-scan>Scanner son QR code</button><label class="file">Recevoir un fichier<input type="file" id="recv" accept=".json,application/json"></label></div></section>` + who + `<section><h2>${classe ? 'Travaux des séances passées' : 'Les travaux'}</h2><p class="soft" style="margin-top:4px">Elles peuvent resservir : un échauffement, un jeu ou un guide se partage avec toute la classe.</p><ul class="list">${shown.map(workRow).join('') || '<li class="soft">Rien pour le moment.</li>'}</ul></section><section><h2>Mes tâches</h2><p class="soft" style="margin:4px 0 14px">${mine().length ? mine().length + (mine().length > 1 ? ' tâches écrites' : ' tâche écrite') + ' par toi.' : 'Écris tes propres tâches, pour tes élèves et ta façon de faire cours.'}</p><button data-lib>${mine().length ? 'Voir et modifier' : 'Écrire une tâche'}</button></section>`;
 }
 function customList(give) {
   const l = mine().filter(d => !give || d.sport === 'tous' || d.sport === S.act);
-  return l.map(d => `<article class="miss"><p class="role">${d.role} · ${d.sport === 'tous' ? 'tous les sports' : ACTIVITES[d.sport].nom}</p><h3>${d.titre}</h3><p class="soft">${d.cadeau}${d.apprend ? `<br><b>Il apprend à</b> ${d.apprend}` : ''}</p><div class="row">${give ? `<button class="go" data-give="${d.id}">Confier</button>` : ''}<button data-edit="${d.id}">Modifier</button>${give ? '' : `<button data-dropm="${d.id}">Supprimer</button>`}</div></article>`).join('') + `<div class="miss"><h3>${l.length ? 'Une nouvelle idée ?' : 'Ta première mission'}</h3><p class="soft">Un but, une à trois consignes, un outil. C’est tout.</p><button class="${l.length ? '' : 'go'}" data-edit="">Écrire une mission</button></div>`;
+  return l.map(d => `<article class="miss"><p class="role">${d.role} · ${d.sport === 'tous' ? 'tous les sports' : ACTIVITES[d.sport].nom}</p><h3>${d.titre}</h3><p class="soft">${d.cadeau}${d.apprend ? `<br><b>Il apprend à</b> ${d.apprend}` : ''}</p><div class="row">${give ? `<button class="go" data-give="${d.id}">Confier</button>` : ''}<button data-edit="${d.id}">Modifier</button>${give ? '' : `<button data-dropm="${d.id}">Supprimer</button>`}</div></article>`).join('') + `<div class="miss"><h3>${l.length ? 'Une autre tâche ?' : 'Ta première tâche'}</h3><p class="soft">Un but, une à trois consignes, un outil. C’est tout.</p><button class="${l.length ? '' : 'go'}" data-edit="">Écrire une tâche</button></div>`;
 }
 function lib() {
-  hero('Mes missions', 'Elles s’ajoutent à celles de l’application, pour toutes tes classes.', S.act, true);
-  main.innerHTML = `<section>${customList(false)}</section><div class="row end"><button data-home>Retour</button>${mine().length ? '<button data-share>Partager mes missions (fichier)</button>' : ''}</div>`;
+  hero('Mes tâches', 'Elles s’ajoutent à celles de l’application, pour toutes tes classes.', S.act, true);
+  main.innerHTML = `<section>${customList(false)}</section><div class="row end"><button data-home>Retour</button>${mine().length ? '<button data-share>Partager mes tâches (fichier)</button>' : ''}</div>`;
 }
 const box = (k, label, ph, val, max) => `<label class="t" for="e-${k}">${label}</label><input type="text" id="e-${k}" data-e="${k}" maxlength="${max}" placeholder="${esc(ph)}" value="${esc(val || '')}">`;
 function edit() {
   const d = view.draft, on = o => d.outils.includes(o);
-  hero(d.t ? 'Modifier ma mission' : 'Une nouvelle mission', 'Sans cet élève, qu’est-ce qui manquerait à la séance ?', S.act, true);
-  main.innerHTML = `<div class="duo"><div><h2>L’idée</h2>${box('titre', 'Titre', 'Ex. : Le gardien du temps de jeu', d.titre, 60)}${box('role', 'Son rôle', 'Ex. : Organisateur', d.role, 40)}${box('cadeau', 'À quoi ça sert pour la classe ?', 'Ex. : tout le monde joue autant', d.cadeau, 140)}${box('apprend', 'Il apprend à…', 'Ex. : organiser une rotation équitable', d.apprend, 140)}
+  hero(d.t ? 'Modifier ma tâche' : 'Une nouvelle tâche', 'Un apprentissage clair, une tâche utile à la séance.', S.act, true);
+  main.innerHTML = `<div class="duo"><div><h2>La tâche</h2>${box('titre', 'Titre', 'Ex. : Le gardien du temps de jeu', d.titre, 60)}${box('role', 'Son rôle', 'Ex. : Organisateur', d.role, 40)}${box('cadeau', 'À quoi ça sert pour la classe ?', 'Ex. : tout le monde joue autant', d.cadeau, 140)}${box('apprend', 'Il apprend à…', 'Ex. : organiser une rotation équitable', d.apprend, 140)}
   <h2 style="margin-top:32px">Ce qu’il fait</h2>${[0, 1, 2].map(i => box('brief.' + i, 'Consigne ' + (i + 1) + (i ? ' (facultatif)' : ''), ['Ex. : repère qui attend le plus longtemps', 'Ex. : propose une rotation plus juste', 'Ex. : vérifie qu’elle fonctionne'][i], d.brief[i], 140)).join('')}</div>
   <div><h2>Avec quoi il travaille</h2><p class="soft" style="margin:6px 0 10px">Un ou plusieurs outils.</p><div class="row">${Object.entries(OUTILS).map(([k, t]) => `<button data-etool="${k}" aria-pressed="${on(k)}">${t}</button>`).join('')}</div>
   ${on('textes') ? [0, 1, 2, 3].map(i => box('questions.' + i, 'Question ' + (i + 1) + (i ? ' (facultatif)' : ''), ['Ex. : Qu’as-tu vu de surprenant ?', 'Ex. : Que proposes-tu ?', '', ''][i], d.questions[i], 120)).join('') : ''}
-  <h2 style="margin-top:32px">L’essai avec la classe</h2>${box('essai', 'Ce que ses camarades essaient (facultatif)', 'Ex. : la nouvelle rotation pendant deux matchs', d.essai, 160)}
-  <label class="checkline" style="margin-top:12px"><input type="checkbox" data-verif ${d.verif ? 'checked' : ''}><span>Je veux voir son travail avant l’essai</span></label>
+  <h2 style="margin-top:32px">À appliquer avec la classe</h2>${box('essai', 'Ce qu’il fait appliquer (facultatif)', 'Ex. : la nouvelle rotation pendant deux matchs', d.essai, 160)}
+  <label class="checkline" style="margin-top:12px"><input type="checkbox" data-verif ${d.verif ? 'checked' : ''}><span>Je valide son travail avant qu’il l’applique</span></label>
   <span class="t">Pour quel sport ?</span><div class="row">${[['tous', 'Tous'], ...SPORTS.map(k => [k, ACTIVITES[k].nom])].map(([k, t]) => `<button data-esport="${k}" aria-pressed="${d.sport === k}">${t}</button>`).join('')}</div></div></div>
-  <div class="row end"><button data-cancel-edit>Annuler</button><button class="go" data-save-mission>Enregistrer la mission</button></div>`;
+  <div class="row end"><button data-cancel-edit>Annuler</button><button class="go" data-save-mission>Enregistrer la tâche</button></div>`;
 }
-const famMissions = () => ACTIVITES[S.fam === 'creer' ? S.act : S.fam].missions.filter(m => !m.retire);
+const famMissions = () => S.fam === 'reporter' ? ACTIVITES.reporter.missions : [...CATEGORIES[S.fam]].map(k => MISSIONS.get(k)).filter(m => !m.retire && (!SPORTS.includes(m.act) || m.act === S.act)).sort((a, b) => SPORTS.includes(b.act) - SPORTS.includes(a.act));
+const freeOnes = () => famMissions().filter(m => !m.commande);
 function assign() {
-  const p = view.who; hero('Une mission pour ' + p.name, 'Quelle place veux-tu lui donner aujourd’hui ?', S.fam === 'reporter' ? 'reporter' : S.act, true);
+  const p = view.who; hero('Une tâche pour ' + p.name, 'Quelle place veux-tu lui donner aujourd’hui ?', S.fam === 'reporter' ? 'reporter' : S.act, true);
   main.innerHTML = `<div class="row" role="group" aria-label="Activité">${SPORTS.map(k => `<button data-act="${k}" aria-pressed="${k === S.act}">${ACTIVITES[k].nom}</button>`).join('')}</div>
-  <div class="fams" role="group" aria-label="Type de mission">${Object.entries(FAMILLES).map(([k, x]) => `<button data-fam="${k}" aria-pressed="${k === S.fam}"><b>${x[0]}</b><span>${x[1]}</span></button>`).join('')}</div>
-  <section style="margin-top:8px">${S.fam === 'perso' ? customList(true) : famMissions().map(m => `<article class="miss"><p class="role">${m.role}</p><h3>${m.titre}</h3><p class="soft">${m.cadeau}${m.classe ? `<br><b>Pour la classe :</b> ${m.classe}` : ''}<br><b>Il apprend à</b> ${m.apprend}.</p><button class="go" data-give="${m.id}">${m.commande ? 'Passer commande' : 'Confier'}</button></article>`).join('')}
-  ${S.fam === 'assistant' || S.fam === 'perso' ? '' : `<div class="miss"><h3>Il choisit lui-même</h3><p class="soft">Il découvre ces missions sur son iPad et prend celle qui lui parle.</p><button data-free>Le laisser choisir</button></div>`}</section>
+  <div class="fams" role="group" aria-label="Type de tâche">${Object.entries(FAMILLES).map(([k, x]) => `<button data-fam="${k}" aria-pressed="${k === S.fam}"><b>${x[0]}</b><span>${x[1]}</span></button>`).join('')}</div>
+  <section style="margin-top:8px">${S.fam === 'perso' ? customList(true) : famMissions().map(m => `<article class="miss"><p class="role">${m.role}</p><h3>${m.titre}</h3><p class="soft">${m.cadeau}${m.classe ? `<br><b>Pour la classe :</b> ${m.classe}` : ''}<br><b>Il apprend à</b> ${m.apprend}.</p><button class="go" data-give="${m.id}">${m.commande ? 'Préciser la demande' : 'Confier'}</button></article>`).join('')}
+  ${S.fam === 'perso' || freeOnes().length < 2 ? '' : `<div class="miss"><h3>Il choisit lui-même</h3><p class="soft">Il compare ${freeOnes().length} tâches sur son iPad et en retient une.</p><button data-free>Le laisser choisir</button></div>`}</section>
+  ${S.fam === 'reporter' ? '' : '<p class="plus">En complément : <button data-fam="reporter">Jeune reporter</button></p>'}
   <section><h2>Un aménagement ?</h2><p class="soft" style="margin:4px 0 12px">Facultatif. Il adapte les conseils. N’indique jamais de motif médical.</p><div class="row">${Object.entries(AMENAGEMENTS).map(([k, x]) => `<button data-adapt="${k}" aria-pressed="${p.adapt.includes(k)}">${x[0]}</button>`).join('')}</div></section>
   <div class="row end"><button data-home>Retour</button></div>`;
 }
 /* La commande : dix secondes pour dire de quoi la séance a besoin. */
 function order() {
   const m = MISSIONS.get(view.mid), c = COMMANDES[m.commande[1]], ex = [...(c[S.act] || []), ...c.tous];
-  hero('Ta commande à ' + view.who.name, m.role + '. ' + m.cadeau, S.act, true);
+  hero('Ta demande à ' + view.who.name, m.role + '. ' + m.cadeau, S.act, true);
   main.innerHTML = `<section><h2>${m.commande[0]}</h2><div class="row" style="margin:14px 0">${ex.map(x => `<button data-cmd="${esc(x)}" aria-pressed="${x === view.cmd}">${x}</button>`).join('')}</div><label class="t" for="cmd">Ou avec tes mots</label><input type="text" id="cmd" maxlength="160" value="${esc(view.cmd || '')}" placeholder="Une seule chose, précise"></section>
   <section><h2>Quand faites-vous le point ?</h2><p class="soft" style="margin:4px 0 12px">Trente secondes suffisent. C’est là que son travail te sert.</p><div class="row">${RDV.map(x => `<button data-rdv="${x}" aria-pressed="${x === view.rdv}">${x}</button>`).join('')}</div></section>
-  <div class="row end"><button data-back-assign>Retour</button><button class="go" data-send>Envoyer la commande</button></div>`;
+  <div class="row end"><button data-back-assign>Retour</button><button class="go" data-send>Envoyer la demande</button></div>`;
 }
 
 /* ---------- Parcours élève ---------- */
-const NAMES = ['Créer', 'Faire essayer', 'Améliorer', 'Présenter'];
+const NAMES = ['Préparer', 'Appliquer', 'Ajuster', 'Rendre compte'];
 const PAL = { num: 'Point numéroté', a: 'Joueur', b: 'Adversaire', cible: 'Cible', plot: 'Plot', objet: 'Objet', fleche: 'Déplacement', passe: 'Passe' };
 function title(w) { const m = mission(w), k = ['nom', 'titre', 'code', 'theme', 'regle', 'but'].find(k => m.champs?.some(c => c[0] === k) && w.f[k].trim()); return w.titre.trim() || (k && !(k === 'regle' && m.id === 'bad-atelier') ? w.f[k].trim() : '') || m.titre; }
 const area = (id, label, ph, val, rows = 2, max = 400) => `<label class="t" for="${id}">${label}</label>` + (rows === 1 ? `<input type="text" id="${id}" data-k="${id}" maxlength="120" placeholder="${esc(ph)}" value="${esc(val)}">` : `<textarea id="${id}" data-k="${id}" rows="${rows}" maxlength="${max}" placeholder="${esc(ph)}">${esc(val)}</textarea>`);
@@ -242,12 +244,15 @@ const repaintRows = (w, focus) => { main.querySelector('[data-part=suivi]').inne
 const filled = w => { const t = Object.values(w.f).filter(x => x.trim()).length, need = (mission(w).champs || []).length; return (mission(w).outils || []).every(o => o === 'textes' ? t >= Math.min(mission(w).min || 2, need) : o === 'plan' ? w.items.length >= 3 : o === 'impacts' ? w.hits.length >= 6 : w.cards.filter(c => c.t.trim()).length >= 2); };
 const MISSING = w => { const m = mission(w); if (!m.outils) return ''; if (m.outils.includes('plan') && w.items.length < 3) return 'Pose au moins 3 éléments sur ton dessin.'; if (m.outils.includes('impacts') && w.hits.length < 6) return 'Note au moins 6 coups sur la carte.'; if (m.outils.includes('cartes') && w.cards.filter(c => c.t.trim()).length < 2) return 'Remplis au moins 2 ' + m.cartes.nom.toLowerCase() + 's.'; return m.min ? 'Ton travail n’est pas encore assez complet : remplis au moins ' + m.min + ' cases.' : 'Réponds au moins à deux questions.'; };
 const tips = w => w.adapt.map(k => `<p class="box gift">${AMENAGEMENTS[k][1]}</p>`).join('');
-function steps(w) { return `<nav class="steps noshow" aria-label="Étapes">${(mission(w).secret ? ['Préparer', 'Agir', 'Analyser', 'Présenter'] : NAMES).map((n, i) => `<button data-step="${i}" ${i === w.step ? 'aria-current="step"' : ''} class="${i < w.step ? 'past' : ''}">${i + 1}. ${n}</button>`).join('')}</nav>`; }
+function steps(w) { return `<nav class="steps noshow" aria-label="Étapes">${NAMES.map((n, i) => `<button data-step="${i}" ${i === w.step ? 'aria-current="step"' : ''} class="${i < w.step ? 'past' : ''}">${i + 1}. ${n}</button>`).join('')}</nav>`; }
 const goal = w => mission(w).apprend ? `<p class="box gift"><b>Tu apprends à</b><br>${mission(w).apprend}.</p>` : '';
-const learned = w => `<div class="noshow" style="max-width:760px;margin-bottom:22px">${area('appris', 'Ce que j’ai appris, et qui me servira quand je pratiquerai', ({ escalade: 'Ex. : je chercherai les repos avant de partir', acro: 'Ex. : je soignerai les liaisons entre les pyramides', badminton: 'Ex. : je regarderai où l’adversaire laisse de la place', pickleball: 'Ex. : je laisserai la balle rebondir dans la cuisine', ultimate: 'Ex. : je me démarquerai juste après ma passe' })[terrain(w)], w.appris, 2)}</div>`;
-const imprevu = w => w.imprevu < 0 ? `<div class="box twist"><b>Aller plus loin ?</b><p>Un défi en plus, si tu veux.</p><button data-draw>Prendre un défi</button></div>` : `<div class="box twist on"><b>Défi en plus</b><p class="cmd">${IMPREVUS[w.imprevu]}</p><label class="checkline"><input type="checkbox" data-chk="impOk" ${w.impOk ? 'checked' : ''}><span>C’est fait</span></label></div>`;
+const critGoal = w => mission(w).criteres?.length ? `<div class="box"><b>C’est réussi si…</b><ul>${mission(w).criteres.map(x => `<li>${x}</li>`).join('')}</ul></div>` : '';
+const selfCheck = w => mission(w).criteres?.length ? `<div class="noshow" style="margin-bottom:18px"><h2>Vérifie ton travail</h2>${mission(w).criteres.map((x, i) => `<label class="checkline"><input type="checkbox" data-auto="${i}" ${w.auto[i] ? 'checked' : ''}><span>${x}</span></label>`).join('')}</div>` : '';
+const CRIT = ['En cours', 'Atteint'];
+const validate = w => mission(w).criteres?.length ? `<section class="noshow"><h2>Ce que tu valides</h2>${mission(w).criteres.map((x, i) => `<div class="crit"><div>${x}<br><span class="soft">${w.auto[i] ? 'L’élève pense l’avoir atteint' : 'L’élève ne l’a pas coché'}</span></div><div class="row">${CRIT.map((t, k) => `<button data-crit="${i},${k}" aria-pressed="${w.crit[i] === k}">${t}</button>`).join('')}</div></div>`).join('')}</section>` : '';
+const learned = w => selfCheck(w) + `<div class="noshow" style="max-width:760px;margin-bottom:22px">${area('appris', 'Ce que j’ai appris, et qui me servira quand je pratiquerai', ({ escalade: 'Ex. : je chercherai les repos avant de partir', acro: 'Ex. : je soignerai les liaisons entre les pyramides', badminton: 'Ex. : je regarderai où l’adversaire laisse de la place', pickleball: 'Ex. : je laisserai la balle rebondir dans la cuisine', ultimate: 'Ex. : je me démarquerai juste après ma passe' })[terrain(w)], w.appris, 2)}</div>`;
 function choose(w) {
-  hero(w.name + ', à toi de choisir', 'Prends la mission qui te ressemble. Une seule.', terrain(w), true);
+  hero(w.name + ', à toi de choisir', 'Prends la tâche qui te ressemble. Une seule.', terrain(w), true);
   main.innerHTML = w.opts.map(k => { const m = MISSIONS.get(k); return `<article class="miss"><p class="role">${m.role}</p><h3>${m.titre}</h3><p class="soft">${m.brief[0]}<br><b>À la fin :</b> ${low(m.cadeau)}</p><button class="go" data-take="${k}">Je prends</button></article>`; }).join('') + (solo ? '' : '<div class="row end"><button data-home>Retour professeur</button></div>');
 }
 /* Suivi en direct : une ligne par groupe, élève, tâche ou avis. */
@@ -270,54 +275,53 @@ function readRows(w) {
 const answer = w => `<div class="row">${SUITES.map(x => `<button data-suite="${x}" aria-pressed="${w.suite === x}">${x}</button>`).join('')}</div>${area('suiteMot', 'En une phrase', w.suite === SUITES[3] ? 'Ex. : bonne idée, mais il nous manque un terrain' : 'Ex. : j’ai changé les groupes grâce à toi', w.suiteMot, 1)}`;
 function workLive(w) {
   const m = mission(w), next = t => `<div class="row end noshow">${w.step ? '<button data-prev>Étape précédente</button>' : solo ? '<span></span>' : '<button data-home>Retour professeur</button>'}<button class="go" data-next>${t}</button></div>`;
-  const cmd = `<div class="box press"><b>La commande du professeur</b><p class="cmd">${esc(w.commande || m.titre)}</p>${w.rdv ? `<p>On fait le point : ${esc(low(w.rdv))}.</p>` : ''}</div>`, safe = `<p class="box safe"><b>Sécurité.</b> ${act(w).securite}</p>`;
+  const cmd = `<div class="box press"><b>La demande du professeur</b><p class="cmd">${esc(w.commande || m.titre)}</p>${w.rdv ? `<p>On fait le point : ${esc(low(w.rdv))}.</p>` : ''}</div>`, safe = `<p class="box safe"><b>Sécurité.</b> ${act(w).securite}</p>`;
   hero(m.titre, w.step ? m.classe : w.name + ', le professeur compte sur toi. ' + m.classe, terrain(w), true);
   let html;
-  if (w.step === 0) html = `<div class="duo"><div class="brief">${cmd}${goal(w)}<h2 style="margin-top:24px">Comment t’y prendre</h2><ol>${m.brief.map(b => `<li>${b}</li>`).join('')}</ol><p class="box gift"><b>C’est toi qui décides</b><br>${m.decide}</p>${tips(w)}${safe}</div><div>${m.outils ? toolsUI(w) : `<h2>Avant de partir</h2><ol class="go3"><li>Relis la commande : tu sais ce que tu cherches ?</li><li>Repère tes ${m.suivi.nom === 'Groupe' ? 'groupes' : 'camarades'} et ton trajet.</li><li>Une question ? Pose-la maintenant au professeur.</li></ol>`}</div></div>${next('J’y vais')}`;
-  if (w.step === 1) html = `<div class="duo"><div class="brief">${cmd}${tips(w)}${imprevu(w)}${safe}${(m.live || []).map(c => area('f.' + c[0], c[1], c[2], w.f[c[0]], c[3])).join('')}</div><div data-part="suivi">${rowsUI(w)}</div></div>${next('Faire le point')}`;
+  if (w.step === 0) html = `<div class="duo"><div class="brief">${cmd}${goal(w)}<h2 style="margin-top:24px">Comment t’y prendre</h2><ol>${m.brief.map(b => `<li>${b}</li>`).join('')}</ol><p class="box gift"><b>C’est toi qui décides</b><br>${m.decide}</p>${critGoal(w)}${tips(w)}${safe}</div><div>${m.outils ? toolsUI(w) : `<h2>Avant de partir</h2><ol class="go3"><li>Relis la demande : tu sais ce que tu cherches ?</li><li>Repère tes ${m.suivi.nom === 'Groupe' ? 'groupes' : 'camarades'} et ton trajet.</li><li>Une question ? Pose-la maintenant au professeur.</li></ol>`}</div></div>${next('J’y vais')}`;
+  if (w.step === 1) html = `<div class="duo"><div class="brief">${cmd}${tips(w)}${safe}${(m.live || []).map(c => area('f.' + c[0], c[1], c[2], w.f[c[0]], c[3])).join('')}</div><div data-part="suivi">${rowsUI(w)}</div></div>${next('Faire le point')}`;
   if (w.step === 2) html = `<div class="duo"><div class="brief"><h2>Trente secondes avec le professeur</h2><ol><li>« Tu m’as demandé : ${esc(low(w.commande || m.titre))} »</li><li>« Voici ce que j’ai vu : ${readRows(w)} »</li><li>« Voici ce que je propose. »</li></ol></div><div>${area('change', m.reco[0], m.reco[1], w.change, 3)}<div class="box" style="margin-top:26px"><b>La réponse du professeur</b><p class="soft" style="margin:4px 0 12px">Tends-lui l’iPad : il te répond ici.</p>${answer(w)}</div></div></div>${next('Préparer mon annonce')}`;
-  if (w.step === 3) html = `${learned(w)}<h2 class="noshow" style="margin-bottom:14px">Ce que la classe verra</h2>${ficheLive(w, true)}<section class="noshow"><h2>Ton annonce</h2><p class="soft" style="margin:6px 0 10px">Vingt secondes, avec tes mots.</p><ol class="cues"><li>« Aujourd’hui, le professeur m’a confié une mission. »</li><li>${w.mid === 'ast-pepites' ? 'Cite les trois réussites, avec un fait précis pour chacune.' : w.mid === 'ast-radar' ? '« J’ai aidé le professeur à voir où aller en premier. » Ne nomme aucun groupe.' : `« J’ai proposé : ${esc(low(w.change))} »`}</li><li>${w.suite ? `« Résultat : ${esc(low(w.suite))}. »` : 'Dis ce qui va changer grâce à toi.'}</li></ol>${w.adapt.includes('discret') ? tips({ ...w, adapt: ['discret'] }) : ''}</section>
+  if (w.step === 3) html = `${learned(w)}<h2 class="noshow" style="margin-bottom:14px">Ce que la classe verra</h2>${ficheLive(w, true)}<section class="noshow"><h2>Ton annonce</h2><p class="soft" style="margin:6px 0 10px">Vingt secondes, avec tes mots.</p><ol class="cues"><li>« Aujourd’hui, le professeur m’a confié une tâche. »</li><li>${w.mid === 'ast-pepites' ? 'Cite les trois réussites, avec un fait précis pour chacune.' : w.mid === 'ast-radar' ? '« J’ai aidé le professeur à voir où aller en premier. » Ne nomme aucun groupe.' : `« J’ai proposé : ${esc(low(w.change))} »`}</li><li>${w.suite ? `« Résultat : ${esc(low(w.suite))}. »` : 'Dis ce qui va changer grâce à toi.'}</li></ol>${w.adapt.includes('discret') ? tips({ ...w, adapt: ['discret'] }) : ''}</section>
     <div class="row end noshow"><button data-prev>Étape précédente</button><div class="row"><button data-show>Montrer en grand</button>${solo ? '<button class="go" data-give-back>Rendre au professeur</button>' : '<button class="go" data-finish>Terminer</button>'}</div></div>`;
-  main.innerHTML = `<nav class="steps noshow" aria-label="Étapes">${['Préparer', 'Sur le terrain', 'Faire le point', 'Pour la classe'].map((n, i) => `<button data-step="${i}" ${i === w.step ? 'aria-current="step"' : ''} class="${i < w.step ? 'past' : ''}">${i + 1}. ${n}</button>`).join('')}</nav>` + html;
+  main.innerHTML = `<nav class="steps noshow" aria-label="Étapes">${['Préparer', 'Appliquer', 'Faire le point', 'Rendre compte'].map((n, i) => `<button data-step="${i}" ${i === w.step ? 'aria-current="step"' : ''} class="${i < w.step ? 'past' : ''}">${i + 1}. ${n}</button>`).join('')}</nav>` + html;
 }
 /* open : version montrée à la classe. Le détail des groupes et des élèves reste au professeur. */
 function ficheLive(w, open) {
   const m = mission(w), hide = open && m.prive, v = m.suivi, tot = used(w);
   const rows = hide ? '' : tot.length ? `<ul class="found">${tot.map((x, i) => `<li><b>${v.anonyme ? v.nom + ' ' + (i + 1) : esc(x.n)}</b>${v.etats ? ` <span class="st s${x.s}">${v.etats[x.s]}</span>` : ''}${x.t.trim() ? '<br>' + esc(x.t) : ''}</li>`).join('')}</ul>` : '';
-  const dl = [['La mission', w.commande || m.cadeau], ...(m.champs || []).filter(c => w.f[c[0]].trim()).map(c => [c[1], w.f[c[0]]]), ...(m.live || []).filter(c => w.f[c[0]].trim()).map(c => [c[1], w.f[c[0]]]), ...(open && w.mid === 'ast-radar' ? [['Ce que la classe y gagne', m.classe]] : w.mid === 'ast-pepites' && open ? [] : [[m.reco[0], w.change || '…']]), ...(w.appris.trim() ? [['Ce que j’ai appris', w.appris]] : []), ...(w.suite ? [['La réponse du professeur', w.suite + (w.suiteMot.trim() ? '\n' + w.suiteMot.trim() : '')]] : []), ...(w.forts.length || w.mot.trim() ? [['Ce qu’il a apprécié', [w.forts.join(' · '), w.mot.trim()].filter(Boolean).join('\n')]] : [])];
+  const dl = [['La tâche', w.commande || m.cadeau], ...(m.champs || []).filter(c => w.f[c[0]].trim()).map(c => [c[1], w.f[c[0]]]), ...(m.live || []).filter(c => w.f[c[0]].trim()).map(c => [c[1], w.f[c[0]]]), ...(open && w.mid === 'ast-radar' ? [['Ce que la classe y gagne', m.classe]] : w.mid === 'ast-pepites' && open ? [] : [[m.reco[0], w.change || '…']]), ...(w.appris.trim() ? [['Ce que j’ai appris', w.appris]] : []), ...(w.suite ? [['La réponse du professeur', w.suite + (w.suiteMot.trim() ? '\n' + w.suiteMot.trim() : '')]] : []), ...(w.forts.length || w.mot.trim() ? [['Ce qu’il a apprécié', [w.forts.join(' · '), w.mot.trim()].filter(Boolean).join('\n')]] : [])];
   const left = (m.outils?.includes('plan') && w.items.length ? drawBoard(w) + (w.items.some(i => i.t?.trim()) ? `<ol style="margin-top:12px">${w.items.filter(i => i.k === 'num').map(i => `<li>${esc(i.t) || '…'}</li>`).join('')}</ol>` : '') : '') + rows;
-  return `<article class="fiche"><header><p>${ACTIVITES[terrain(w)].nom} · ${m.role}</p><h2 id="ficheT">${m.titre}</h2></header><div class="body">${left ? `<div>${left}</div>` : ''}<dl>${dl.map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl></div><footer>Grâce à ${esc(w.name)}${w.cls ? ' · ' + esc(w.cls) : ''}</footer></article>`;
+  return `<article class="fiche"><header><p>${ACTIVITES[terrain(w)].nom} · ${m.role}</p><h2 id="ficheT">${m.titre}</h2></header><div class="body">${left ? `<div>${left}</div>` : ''}<dl>${dl.map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl></div><footer>Travail de ${esc(w.name)}${w.cls ? ' · ' + esc(w.cls) : ''}</footer></article>`;
 }
 function work() {
   const w = cur(), m = mission(w); if (!w) { view = { page: 'prof' }; return draw(); }
   if (w.opts.length) return choose(w);
   if (w.done && !solo) return finished(w);
   if (live(w)) return workLive(w);
-  hero(m.titre, m.secret ? 'Défi de ' + w.name + ', ' + low(m.role) + '.' : w.step ? m.cadeau : 'Mission de ' + w.name + ', ' + m.role.toLowerCase() + '. ' + m.cadeau, m.act, true);
+  hero(m.titre, w.step ? m.cadeau : 'Tâche de ' + w.name + ', ' + m.role.toLowerCase() + '. ' + m.cadeau, m.act, true);
   const next = t => `<div class="row end noshow">${w.step ? '<button data-prev>Étape précédente</button>' : solo ? '<span></span>' : '<button data-home>Retour professeur</button>'}<button class="go" data-next>${t}</button></div>`;
   const safe = `<p class="box safe"><b>Sécurité.</b> ${act(w).securite}</p>`, M = m.mots || {}, idea = m.idees && IDEES[m.idees];
   let html;
-  if (w.step === 0) html = `<div class="duo"><div class="brief"><h2>Ta mission</h2>${goal(w)}<ol>${m.brief.map(b => `<li>${b}</li>`).join('')}</ol>${w.commande ? `<div class="box press"><b>La commande du professeur</b><p class="cmd">${esc(w.commande)}</p></div>` : ''}${m.aide ? `<div class="box"><b>${m.aide[0]}</b><ul>${m.aide[1].map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${idea ? `<div class="box"><b>${idea[0]}</b><ul>${idea[1][terrain(w)].map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${m.charte ? `<div class="box press"><b>Carte de presse EPS</b><p>${esc(w.name)} · ${esc(w.cls)}</p><ul>${CHARTE.map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${tips(w)}${safe}${level(w.cls) === 'lycee' && m.lycee ? `<div class="box"><b>Pour aller plus loin</b><br>${m.lycee}</div>` : ''}</div><div>${toolsUI(w)}</div></div>${next(m.pari ? 'Enregistrer mes pronostics' : m.secret ? 'Je suis prêt' : 'Ma création est prête')}`;
+  if (w.step === 0) html = `<div class="duo"><div class="brief"><h2>Ta tâche</h2>${goal(w)}<ol>${m.brief.map(b => `<li>${b}</li>`).join('')}</ol>${w.commande ? `<div class="box press"><b>La demande du professeur</b><p class="cmd">${esc(w.commande)}</p></div>` : ''}${critGoal(w)}${m.aide ? `<div class="box"><b>${m.aide[0]}</b><ul>${m.aide[1].map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${idea ? `<div class="box"><b>${idea[0]}</b><ul>${idea[1][terrain(w)].map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${m.charte ? `<div class="box press"><b>Carte de presse EPS</b><p>${esc(w.name)} · ${esc(w.cls)}</p><ul>${CHARTE.map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${tips(w)}${safe}${level(w.cls) === 'lycee' && m.lycee ? `<div class="box"><b>Pour aller plus loin</b><br>${m.lycee}</div>` : ''}</div><div>${toolsUI(w)}</div></div>${next(m.pari ? 'Enregistrer mes hypothèses' : 'Mon travail est prêt')}`;
   if (w.step === 1) {
     const people = classe ? classe.students.filter(s => s.active && s.id !== w.sid) : [];
-    html = `<div class="duo"><div class="brief"><h2>${M.t1 || 'La classe essaie'}</h2><p style="margin-top:12px">${m.essai}</p>${tips(w)}${imprevu(w)}${safe}</div><div>
-    ${m.pari ? bets(w) + m.live.map(c => area('f.' + c[0], c[1], c[2], w.f[c[0]], 1)).join('') : ''}${m.verif ? `<label class="checkline box safe"><input type="checkbox" data-chk="accord" ${w.accord ? 'checked' : ''}><span>${m.accord || 'J’ai montré ma création au professeur. Il est d’accord pour l’essai.'}</span></label>` : ''}
-    <span class="t">${M.qui || 'Qui a essayé ?'}</span>${people.length ? `<div class="row">${people.map(s => `<button data-who="${esc(s.name)}" aria-pressed="${w.who.includes(s.name)}">${esc(s.name)}</button>`).join('')}</div>` : `<input type="text" id="who" data-who-text maxlength="200" aria-label="Prénoms de ceux qui ont essayé" placeholder="Ex. : Tom, Zoé" value="${esc(w.who.join(', '))}">`}
+    html = `<div class="duo"><div class="brief"><h2>${M.t1 || 'À appliquer avec la classe'}</h2><p style="margin-top:12px">${m.essai}</p>${tips(w)}${safe}</div><div>
+    ${m.pari ? bets(w) + m.live.map(c => area('f.' + c[0], c[1], c[2], w.f[c[0]], 1)).join('') : ''}${m.verif ? `<label class="checkline box safe"><input type="checkbox" data-chk="accord" ${w.accord ? 'checked' : ''}><span>${m.accord || 'J’ai montré mon travail au professeur. Il est d’accord pour l’appliquer.'}</span></label>` : ''}
+    <span class="t">${M.qui || 'Avec qui l’as-tu appliqué ?'}</span>${people.length ? `<div class="row">${people.map(s => `<button data-who="${esc(s.name)}" aria-pressed="${w.who.includes(s.name)}">${esc(s.name)}</button>`).join('')}</div>` : `<input type="text" id="who" data-who-text maxlength="200" aria-label="Prénoms de ceux qui ont essayé" placeholder="Ex. : Tom, Zoé" value="${esc(w.who.join(', '))}">`}
     ${area('plus', ...(M.plus || ['Ce qui a bien marché', 'Ex. : ils ont compris tout de suite']), w.plus)}${m.pari ? '' : area('moins', ...(M.moins || ['Ce qui a posé problème', 'Ex. : la cible était trop petite']), w.moins)}
-    ${m.pari ? '' : `<label class="checkline" style="margin-top:12px"><input type="checkbox" data-chk="noTry" ${w.noTry ? 'checked' : ''}><span>Pas d’essai possible aujourd’hui</span></label>`}</div></div>${next(m.secret ? 'Continuer' : 'Améliorer ma création')}`;
+    ${m.pari ? '' : `<label class="checkline" style="margin-top:12px"><input type="checkbox" data-chk="noTry" ${w.noTry ? 'checked' : ''}><span>Pas d’application possible aujourd’hui</span></label>`}</div></div>${next('Ajuster mon travail')}`;
   }
-  if (w.step === 2) html = `<div class="duo"><div class="brief"><h2>${M.t2 || 'Change une seule chose'}</h2><p style="margin:12px 0">${M.p2 || 'Les créateurs corrigent toujours leur première version. Une petite modification suffit.'}</p>${w.moins.trim() && !m.secret ? `<p class="box gift"><b>Le problème repéré</b><br>${esc(w.moins)}</p>` : ''}${area('change', ...(M.change || ['Ce que je change, et pourquoi', 'Ex. : j’agrandis la cible pour que ce soit plus facile']), w.change, 3)}</div><div>${m.pari ? bets(w) : toolsUI(w)}</div></div>${next(m.secret ? 'Préparer ma présentation' : 'Voir ma fiche')}`;
+  if (w.step === 2) html = `<div class="duo"><div class="brief"><h2>${M.t2 || 'Change une seule chose'}</h2><p style="margin:12px 0">${M.p2 || 'Appuie-toi sur ce que l’application a montré.'}</p>${w.moins.trim() && !m.secret ? `<p class="box gift"><b>Le problème repéré</b><br>${esc(w.moins)}</p>` : ''}${area('change', ...(M.change || ['Ce que je change, et pourquoi', 'Ex. : j’agrandis la cible pour que ce soit plus facile']), w.change, 3)}</div><div>${m.pari ? bets(w) : toolsUI(w)}</div></div>${next('Rendre compte')}`;
   if (w.step === 3) html = `${learned(w)}<div class="noshow" style="max-width:640px;margin-bottom:20px">${area('titre', 'Le titre de ta fiche', m.titre, title(w) === m.titre ? w.titre : title(w), 1)}</div>${fiche(w)}
     <section class="noshow"><h2>Ton passage devant la classe</h2><p class="soft" style="margin:6px 0 10px">Une minute suffit. Ces trois phrases peuvent t’aider.</p><ol class="cues">${cues(w)}</ol>${w.adapt.includes('discret') ? tips({ ...w, adapt: ['discret'] }) : ''}</section>
     <div class="row end noshow"><button data-prev>Étape précédente</button><div class="row"><button data-show>Montrer en grand</button>${solo ? '<button class="go" data-give-back>Rendre au professeur</button>' : '<button class="go" data-finish>Terminer</button>'}</div></div>`;
   main.innerHTML = steps(w) + html;
 }
-const bets = w => `<div class="bets">${[1, 2, 3].filter(i => w.f['q' + i].trim()).map(i => `<div><b>${esc(w.f['q' + i])}</b><p>Pronostic : <strong>${esc(w.f['p' + i] || '…')}</strong></p>${w.step > 1 ? `<p>Réalité : <strong>${esc(w.f['r' + i] || '…')}</strong></p>` : ''}</div>`).join('')}</div>`;
+const bets = w => `<div class="bets">${[1, 2, 3].filter(i => w.f['q' + i].trim()).map(i => `<div><b>${esc(w.f['q' + i])}</b><p>Hypothèse : <strong>${esc(w.f['p' + i] || '…')}</strong></p>${w.step > 1 ? `<p>Réalité : <strong>${esc(w.f['r' + i] || '…')}</strong></p>` : ''}</div>`).join('')}</div>`;
 function cues(w) {
-  if (mission(w).secret) return ['Pose la question à la classe et laisse-la répondre.', 'Montre le résultat, puis explique-le en une ou deux phrases.', 'Termine par ce qui t’a le plus surpris.'].map(x => `<li>${x}</li>`).join('');
   const m = mission(w);
   if (m.journal) return [m.journal === 'radio' ? 'Pose ton iPad, respire, puis lance ta chronique en souriant.' : '« Voici ce que j’ai choisi de vous raconter… »', m.journal === 'interview' ? 'Lis une question et sa réponse, celle qui t’a le plus surpris.' : 'Lis ton titre, puis tes deux premières phrases.', 'Termine en remerciant la personne qui t’a aidé.'].map(x => `<li>${x}</li>`).join('');
-  return [`« J’ai créé ${title(w) === m.titre ? m.titre.toLowerCase() : '“' + esc(title(w)) + '”'} pour la classe en ${ACTIVITES[terrain(w)].nom.toLowerCase()}. »`, w.noTry || !w.who.length ? '« Je vous propose de l’essayer à la prochaine séance. »' : `« ${esc(joinNames(w.who))} ${w.who.length > 1 ? 'l’ont essayé' : 'l’a essayé'}. ${w.plus.trim() ? 'Ce qui a marché : ' + esc(low(w.plus)) : ''} »`, w.change.trim() ? `« Ensuite, j’ai amélioré une chose : ${esc(low(w.change))} »` : '« Voici ce que j’aimerais encore améliorer… »'].map(x => `<li>${x}</li>`).join(''); }
+  return [`« Ma tâche : ${esc(low(title(w)))}. J’ai appris à ${m.apprend || 'mieux comprendre l’activité'}. »`, w.noTry || !w.who.length ? '« Nous pourrons l’appliquer à la prochaine séance. »' : `« ${esc(joinNames(w.who))} ${w.who.length > 1 ? 'l’ont appliqué' : 'l’a appliqué'}. ${w.plus.trim() ? 'Ce qui a marché : ' + esc(low(w.plus)) : ''} »`, w.change.trim() ? `« Ensuite, j’ai ajusté une chose : ${esc(low(w.change))} »` : '« Voici ce que j’aimerais encore améliorer… »'].map(x => `<li>${x}</li>`).join(''); }
 const low = s => { s = s.trim(); return s[0].toLowerCase() + s.slice(1); }, joinNames = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' et ' + a.at(-1) : a[0] || '';
 /* Mise en page de journal pour les reporters. */
 function journal(w) {
@@ -331,21 +335,21 @@ function fiche(w) {
   if (mission(w).journal) return journal(w);
   const m = mission(w), notes = w.items.filter(i => i.k === 'num'), cards = w.cards.filter(c => c.t.trim() || c.d.trim());
   const left = [m.pari ? bets({ ...w, step: 3 }) : '', m.outils?.includes('plan') && w.items.length ? drawBoard(w) : '', m.outils?.includes('impacts') && w.hits.length ? drawHits(w) + `<p style="margin-top:8px">${readHits(w)}</p>` : '', notes.some(n => n.t.trim()) ? `<ol style="margin-top:14px">${notes.map(n => `<li>${esc(n.t) || '…'}</li>`).join('')}</ol>` : '', m.outils?.includes('cartes') && cards.length ? `<ol>${cards.map(c => `<li><b>${esc(c.t)}</b>${m.cartes.minutes ? ` (${c.m} min)` : ''}${c.d.trim() ? '<br>' + esc(c.d) : ''}</li>`).join('')}</ol>` : ''].join('');
-  const M = m.mots || {}, dl = [...(m.pari ? [] : m.champs || []).filter(c => w.f[c[0]].trim() && w.f[c[0]].trim() !== title(w)).map(c => [c[1], w.f[c[0]]]), ...(!w.noTry && w.plus.trim() ? [[M.plus?.[0] || 'À l’essai, ça marche', w.plus]] : []), ...(m.secret && w.moins.trim() ? [[M.moins[0], w.moins]] : []), ...(w.change.trim() ? [[M.change?.[0] || 'Ce que j’ai amélioré', w.change]] : []), ...(w.appris.trim() ? [['Ce que j’ai appris', w.appris]] : []), ...(w.impOk ? [['Défi en plus', IMPREVUS[w.imprevu]]] : []), ...(w.suite ? [['La réponse du professeur', w.suite + (w.suiteMot.trim() ? '\n' + w.suiteMot.trim() : '')]] : []), ...(w.forts.length || w.mot.trim() ? [['Ce qu’il a apprécié', [w.forts.join(' · '), w.mot.trim()].filter(Boolean).join('\n')]] : [])];
-  return `<article class="fiche"><header><p>${ACTIVITES[terrain(w)].nom} · ${m.role}</p><h2 id="ficheT">${esc(title(w))}</h2></header><div class="body">${left ? `<div>${left}</div>` : ''}${dl.length ? `<dl>${dl.map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>` : ''}</div><footer>${m.secret ? 'Défi de' : 'Créé par'} ${esc(w.name)}${w.cls ? ' · ' + esc(w.cls) : ''}${!w.noTry && w.who.length ? (m.secret ? ' · avec ' : ' · essayé par ') + esc(joinNames(w.who)) : ''}</footer></article>`;
+  const M = m.mots || {}, dl = [...(m.pari ? [] : m.champs || []).filter(c => w.f[c[0]].trim() && w.f[c[0]].trim() !== title(w)).map(c => [c[1], w.f[c[0]]]), ...(!w.noTry && w.plus.trim() ? [[M.plus?.[0] || 'Ce qui a fonctionné', w.plus]] : []), ...(m.secret && w.moins.trim() ? [[M.moins[0], w.moins]] : []), ...(w.change.trim() ? [[M.change?.[0] || 'Ce que j’ai ajusté', w.change]] : []), ...(w.appris.trim() ? [['Ce que j’ai appris', w.appris]] : []), ...(w.suite ? [['La réponse du professeur', w.suite + (w.suiteMot.trim() ? '\n' + w.suiteMot.trim() : '')]] : []), ...(w.forts.length || w.mot.trim() ? [['Ce qu’il a apprécié', [w.forts.join(' · '), w.mot.trim()].filter(Boolean).join('\n')]] : [])];
+  return `<article class="fiche"><header><p>${ACTIVITES[terrain(w)].nom} · ${m.role}</p><h2 id="ficheT">${esc(title(w))}</h2></header><div class="body">${left ? `<div>${left}</div>` : ''}${dl.length ? `<dl>${dl.map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>` : ''}</div><footer>Travail de ${esc(w.name)}${w.cls ? ' · ' + esc(w.cls) : ''}${!w.noTry && w.who.length ? ' · appliqué avec ' + esc(joinNames(w.who)) : ''}</footer></article>`;
 }
 function sendable(w) { const s = student(w); return !!s && !classe.test && (s.active || classe.excusedResults === true); }
 function finished(w) {
   hero(w.name + ' a terminé', 'Réponds-lui : que fais-tu de son travail ?', mission(w).act, true);
-  main.innerHTML = `${fiche(w)}<section class="noshow"><h2>Ta réponse</h2><p class="soft" style="margin:4px 0 12px">C’est ce qui montre à l’élève que son travail a servi.</p>${answer(w)}</section><section class="noshow"><h2>Ce que tu as apprécié</h2><p class="soft" style="margin:4px 0 12px">Facultatif, trois points forts au maximum.</p><div class="row">${FORTS.map(f => `<button data-fort="${f}" aria-pressed="${w.forts.includes(f)}">${f}</button>`).join('')}</div>${area('mot', 'Un mot pour l’élève', 'Ex. : ton échauffement servira à toute la classe jeudi', w.mot)}
+  main.innerHTML = `${fiche(w)}${validate(w)}<section class="noshow"><h2>Ta réponse</h2><p class="soft" style="margin:4px 0 12px">C’est ce qui montre à l’élève que son travail a servi.</p>${answer(w)}</section>
   ${classe && student(w) ? `<p class="box gift" id="sent">${sendable(w) ? 'Le bilan part dans la fiche de l’élève, dans ton carnet.' : 'Le travail est gardé avec la classe dans ton carnet. Le carnet n’accepte pas encore de bilan dans la fiche d’un élève dispensé.'}</p>` : ''}</section>
   <div class="row end noshow"><button data-home>Retour à la liste</button><div class="row"><button data-del>Supprimer</button><button data-reopen>Reprendre le travail</button><button data-print>Imprimer / PDF</button><button class="go" data-show>Montrer en grand</button></div></div>`;
 }
 function report(w) {
   if (!inCarnet || !w.done || !sendable(w)) return;
   const m = mission(w), n = w.noTry ? 0 : w.who.length;
-  Carnet.result(w.sid, title(w) === m.titre ? m.titre : `${m.titre} : ${title(w)}`, { badges: [m.role, ...(w.impOk ? ['Défi en plus réussi'] : []), ...(w.suite ? [w.suite === SUITES[3] ? 'Réponse donnée' : w.suite] : []), ...(n ? [`${m.secret ? 'Avec' : 'Essayé par'} ${n} camarade${n > 1 ? 's' : ''}`] : []), ...w.forts],
-    details: [...(w.commande ? [{ group: 'Mission', label: 'Commande', value: w.commande }] : []), ...(live(w) ? [{ group: 'Mission', label: 'Constat', value: `${used(w).length} relevés` }] : []), ...(m.champs || []).filter(c => w.f[c[0]].trim()).map(c => ({ group: 'Création', label: c[1].slice(0, 80), value: w.f[c[0]].slice(0, 280) })), ...w.cards.filter(c => c.t.trim()).map((c, i) => ({ group: 'Création', label: m.cartes.nom + ' ' + (i + 1), value: (c.t + (c.d ? ' : ' + c.d : '')).slice(0, 280) })), ...(w.change.trim() ? [{ group: 'Démarche', label: live(w) ? 'Proposition' : 'Amélioration', value: w.change.slice(0, 280) }] : []), ...(m.apprend ? [{ group: 'Apprentissage', label: 'Objectif', value: m.apprend }] : []), ...(w.appris.trim() ? [{ group: 'Apprentissage', label: 'Ce que l’élève a appris', value: w.appris.slice(0, 280) }] : []), ...(w.suiteMot.trim() ? [{ group: 'Professeur', label: 'Réponse', value: w.suiteMot }] : []), ...(w.mot.trim() ? [{ group: 'Professeur', label: 'Avis', value: w.mot }] : [])] });
+  Carnet.result(w.sid, title(w) === m.titre ? m.titre : `${m.titre} : ${title(w)}`, { badges: [m.role, ...(w.suite ? [w.suite === SUITES[3] ? 'Réponse donnée' : w.suite] : []), ...(n ? [`Appliqué avec ${n} camarade${n > 1 ? 's' : ''}`] : []), ...w.forts],
+    details: [...(w.commande ? [{ group: 'Tâche', label: 'Demande', value: w.commande }] : []), ...(live(w) ? [{ group: 'Tâche', label: 'Constat', value: `${used(w).length} relevés` }] : []), ...(m.champs || []).filter(c => w.f[c[0]].trim()).map(c => ({ group: 'Création', label: c[1].slice(0, 80), value: w.f[c[0]].slice(0, 280) })), ...w.cards.filter(c => c.t.trim()).map((c, i) => ({ group: 'Création', label: m.cartes.nom + ' ' + (i + 1), value: (c.t + (c.d ? ' : ' + c.d : '')).slice(0, 280) })), ...(w.change.trim() ? [{ group: 'Démarche', label: live(w) ? 'Proposition' : 'Amélioration', value: w.change.slice(0, 280) }] : []), ...(m.criteres || []).flatMap((x, i) => w.crit[i] >= 0 ? [{ group: 'Critères', label: x.slice(0, 80), value: CRIT[w.crit[i]] }] : []), ...(m.apprend ? [{ group: 'Apprentissage', label: 'Objectif', value: m.apprend }] : []), ...(w.appris.trim() ? [{ group: 'Apprentissage', label: 'Ce que l’élève a appris', value: w.appris.slice(0, 280) }] : []), ...(w.suiteMot.trim() ? [{ group: 'Professeur', label: 'Réponse', value: w.suiteMot }] : []), ...(w.mot.trim() ? [{ group: 'Professeur', label: 'Avis', value: w.mot }] : [])] });
 }
 
 /* ---------- Passage sur un autre iPad ---------- */
@@ -361,8 +365,8 @@ async function link(w) {
 let lastLink = '';
 function modal(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); }
 async function qr(w) {
-  try { lastLink = await link(w); } catch { return toast('Cet iPad est trop ancien pour partager une mission écrite par toi. Utilise « Sur cet iPad ».'); }
-  modal(`<h2 id="dlgT">La mission de ${esc(w.name)}</h2><p style="margin-top:8px">Scanne ce code avec l’appareil photo de l’iPad de l’élève.</p><canvas id="qrc" aria-label="QR code de la mission"></canvas><p class="soft">Tu peux revenir au carnet et lancer une autre application pour la classe. À la fin, l’élève touche « Rendre au professeur » : rouvre EPS Autrement et scanne son QR code.</p><div class="row end"><button data-copy="${w.id}">Copier le lien</button><button class="go" data-close>Fermer</button></div>`);
+  try { lastLink = await link(w); } catch { return toast('Cet iPad est trop ancien pour partager une tâche écrite par toi. Utilise « Sur cet iPad ».'); }
+  modal(`<h2 id="dlgT">La tâche de ${esc(w.name)}</h2><p style="margin-top:8px">Scanne ce code avec l’appareil photo de l’iPad de l’élève.</p><canvas id="qrc" aria-label="QR code de la mission"></canvas><p class="soft">Tu peux revenir au carnet et lancer une autre application pour la classe. À la fin, l’élève touche « Rendre au professeur » : rouvre EPS Autrement et scanne son QR code.</p><div class="row end"><button data-copy="${w.id}">Copier le lien</button><button class="go" data-close>Fermer</button></div>`);
   try { cycleQR($('#qrc'), lastLink); } catch { $('#qrc').replaceWith('QR code indisponible. Copie le lien.'); }
 }
 /* Retour par QR code : le travail est compressé puis découpé en plusieurs codes qui défilent. */
@@ -424,7 +428,7 @@ function accept(raw, lostPhoto) {
   const w = clean(raw); if (!w) throw Error('invalide');
   const old = S.works.find(x => x.id === w.id);
   if (old?.done && !confirm('Remplacer la version déjà reçue de ' + old.name + ' ?')) return;
-  if (old) Object.assign(w, { sid: old.sid, name: old.name, cls: old.cls, forts: old.forts, mot: old.mot, suite: w.suite || old.suite, suiteMot: w.suiteMot || old.suiteMot });
+  if (old) Object.assign(w, { sid: old.sid, name: old.name, cls: old.cls, forts: old.forts, mot: old.mot, crit: old.crit, suite: w.suite || old.suite, suiteMot: w.suiteMot || old.suiteMot });
   else { w.forts = []; w.mot = ''; if (classe && !classe.students.some(s => s.id === w.sid)) w.sid = ''; }
   w.done = true; w.step = 3;
   if (old) S.works[S.works.indexOf(old)] = w; else S.works.unshift(w);
@@ -454,19 +458,18 @@ async function takePhoto(file) {
 }
 
 /* ---------- Navigation et actions ---------- */
-function curtain(w) { main.innerHTML = `<div class="open curtain"><h2>${mission(w).secret}</h2><p>Laisse la classe répondre, puis montre le travail de ${esc(w.name)}.</p><button class="go" data-reveal>Voir la réponse</button></div>`; }
-function draw() { document.body.classList.toggle('show', showing); showing && !revealed && cur() && mission(cur()).secret ? curtain(cur()) : view.page === 'work' && cur() ? work() : view.page === 'assign' ? assign() : view.page === 'order' ? order() : view.page === 'lib' ? lib() : view.page === 'edit' ? edit() : (view = { page: 'prof' }, prof()); if (showing) main.insertAdjacentHTML('beforeend', '<div class="row end"><span></span><button class="go" data-hide>Fermer la présentation</button></div>'); }
-function go(v) { if (v.page === 'edit') v.first = JSON.stringify(v.draft); $('#toast').hidden = true; view = v; sel = -1; undo = []; showing = false; draw(); scrollTo(0, 0); }
+function draw() { document.body.classList.toggle('show', showing); view.page === 'work' && cur() ? work() : view.page === 'assign' ? assign() : view.page === 'order' ? order() : view.page === 'lib' ? lib() : view.page === 'edit' ? edit() : (view = { page: 'prof' }, prof()); if (showing) main.insertAdjacentHTML('beforeend', '<div class="row end"><span></span><button class="go" data-hide>Fermer la présentation</button></div>'); }
+function go(v) { if (v.page === 'assign' && S.fam === 'reporter') S.fam = 'observer'; if (v.page === 'edit') v.first = JSON.stringify(v.draft); $('#toast').hidden = true; view = v; sel = -1; undo = []; showing = false; draw(); scrollTo(0, 0); }
 function setStep(w, i) { $('#toast').hidden = true; w.step = i; sel = -1; undo = []; save(); draw(); scrollTo(0, 0); }
 function advance(w, to) {
   if (live(w)) {
-    const why = to > 0 && !filled(w) ? [MISSING(w), 0] : to > 1 && used(w).length < mission(w).suivi.min ? ['Il te manque des observations : ' + used(w).length + ' sur ' + mission(w).suivi.min + '.', 1] : to > 2 && !w.change.trim() ? ['Propose quelque chose : c’est ta mission.', 2] : null;
+    const why = to > 0 && !filled(w) ? [MISSING(w), 0] : to > 1 && used(w).length < mission(w).suivi.min ? ['Il te manque des observations : ' + used(w).length + ' sur ' + mission(w).suivi.min + '.', 1] : to > 2 && !w.change.trim() ? ['Propose quelque chose : c’est ta tâche.', 2] : null;
     if (why) { if (w.step !== why[1]) setStep(w, why[1]); toast(why[0]); }
     return !why;
   }
   if (to > 0 && !filled(w)) { if (w.step !== 0) setStep(w, 0); toast(MISSING(w)); return false; }
   if (to > 1 && (!w.noTry || mission(w).pari)) {
-    const why = mission(w).pari && [1, 2, 3].some(i => !w.f['r' + i].trim()) ? 'Note la réalité pour tes trois pronostics.' : mission(w).verif && !w.accord ? (mission(w).accord ? 'Vérifie d’abord les accords, puis coche la case.' : 'Montre d’abord ta création au professeur.') : !w.who.length ? 'Indique qui a essayé, ou coche « Pas d’essai possible ».' : !(w.plus.trim() || w.moins.trim()) ? 'Note ce que l’essai t’a appris.' : '';
+    const why = mission(w).pari && [1, 2, 3].some(i => !w.f['r' + i].trim()) ? 'Note la réalité pour tes trois hypothèses.' : mission(w).verif && !w.accord ? (mission(w).accord ? 'Vérifie d’abord les accords, puis coche la case.' : 'Montre d’abord ton travail au professeur.') : !w.who.length ? 'Indique avec qui, ou coche « Pas d’application possible ».' : !(w.plus.trim() || w.moins.trim()) ? 'Note ce que l’essai t’a appris.' : '';
     if (why) { if (w.step !== 1) setStep(w, 1); toast(why); return false; }
   }
   return true;
@@ -494,19 +497,19 @@ document.addEventListener('click', e => {
   if (has('scan')) return scan();
   if (has('lib')) return mine().length ? go({ page: 'lib' }) : go({ page: 'edit', from: { page: 'prof' }, draft: draftOf() });
   if (has('edit')) return go({ page: 'edit', from: view.page === 'assign' ? { page: 'assign', who: view.who } : { page: 'lib' }, draft: draftOf(mine().find(x => x.id === d.edit)) });
-  if (has('dropm')) { const x = mine().find(y => y.id === d.dropm); if (confirm('Supprimer la mission « ' + x.titre + ' » ? Les travaux déjà faits sont gardés.')) { S.custom[S.custom.indexOf(x)] = { id: x.id, t: Date.now(), del: true }; saveLib(); draw(); } return; }
-  if (has('share')) return sendFile('EPS-Autrement mes missions', { format: LIBFORMAT, missions: mine() }, 'Fichier prêt.');
+  if (has('dropm')) { const x = mine().find(y => y.id === d.dropm); if (confirm('Supprimer la tâche « ' + x.titre + ' » ? Les travaux déjà faits sont gardés.')) { S.custom[S.custom.indexOf(x)] = { id: x.id, t: Date.now(), del: true }; saveLib(); draw(); } return; }
+  if (has('share')) return sendFile('EPS-Autrement mes taches', { format: LIBFORMAT, missions: mine() }, 'Fichier prêt.');
   if (view.page === 'edit') {
     const x = view.draft;
     if (has('etool')) { x.outils = x.outils.includes(d.etool) ? x.outils.filter(o => o !== d.etool) : [...x.outils, d.etool]; edit(); return main.querySelector(`[data-etool=${d.etool}]`).focus({ preventScroll: true }); }
     if (has('esport')) { x.sport = d.esport; edit(); return main.querySelector(`[data-esport=${d.esport}]`).focus({ preventScroll: true }); }
-    if (has('cancelEdit')) return JSON.stringify(x) === view.first || confirm('Quitter sans enregistrer cette mission ?') ? go(view.from) : undefined;
+    if (has('cancelEdit')) return JSON.stringify(x) === view.first || confirm('Quitter sans enregistrer cette tâche ?') ? go(view.from) : undefined;
     if (has('saveMission')) {
-      const why = !x.titre.trim() ? ['titre', 'Donne un titre à ta mission.'] : !x.cadeau.trim() ? ['cadeau', 'Dis à quoi elle sert pour la classe.'] : !x.apprend?.trim() ? ['apprend', 'Dis ce que l’élève va apprendre. Sans cela, c’est une occupation.'] : !x.brief.some(b => b?.trim()) ? ['brief.0', 'Écris au moins une consigne.'] : !x.outils.length ? ['', 'Choisis au moins un outil.'] : x.outils.includes('textes') && !x.questions.some(q => q?.trim()) ? ['questions.0', 'Écris au moins une question.'] : null;
+      const why = !x.titre.trim() ? ['titre', 'Donne un titre à ta tâche.'] : !x.cadeau.trim() ? ['cadeau', 'Dis à quoi elle sert pour la classe.'] : !x.apprend?.trim() ? ['apprend', 'Dis ce que l’élève va apprendre. Sans cela, c’est une occupation.'] : !x.brief.some(b => b?.trim()) ? ['brief.0', 'Écris au moins une consigne.'] : !x.outils.length ? ['', 'Choisis au moins un outil.'] : x.outils.includes('textes') && !x.questions.some(q => q?.trim()) ? ['questions.0', 'Écris au moins une question.'] : null;
       if (why) { toast(why[1]); if (why[0]) document.getElementById('e-' + why[0]).focus(); return; }
       const clean = cleanDef({ ...x, t: Date.now() }), i = S.custom.findIndex(y => y.id === x.id); if (i < 0) S.custom.unshift(clean); else S.custom[i] = clean;
       const back = view.from.page === 'prof' ? { page: 'lib' } : view.from; if (back.page === 'assign') S.fam = 'perso';
-      saveLib(); go(back); return toast('Mission enregistrée.');
+      saveLib(); go(back); return toast('Tâche enregistrée.');
     }
   }
   if (has('cls')) { S.classe = d.cls; const n = $('#nom').value; save(); draw(); $('#nom').value = n; return main.querySelector('[data-cls][aria-pressed=true]').focus(); }
@@ -514,29 +517,28 @@ document.addEventListener('click', e => {
   if (has('pick')) { const s = classe.students.find(x => x.id === d.pick); return go({ page: 'assign', who: { sid: s.id, name: s.name, cls: classe.class.name, adapt: [] } }); }
   if (has('act')) { S.act = d.act; save(); draw(); return main.querySelector('[data-act][aria-pressed=true]').focus(); }
   if (has('adapt')) { const a = view.who.adapt; view.who.adapt = a.includes(d.adapt) ? a.filter(x => x !== d.adapt) : [...a, d.adapt]; return b.setAttribute('aria-pressed', String(!a.includes(d.adapt))); }
-  if (has('fam')) { S.fam = d.fam; save(); draw(); return main.querySelector('[data-fam][aria-pressed=true]').focus(); }
+  if (has('fam')) { S.fam = d.fam; save(); draw(); return (main.querySelector('.fams [aria-pressed=true]') || main).focus?.(); }
   if (has('give')) return MISSIONS.get(d.give)?.commande ? go({ page: 'order', who: view.who, mid: d.give, cmd: '', rdv: RDV[1] }) : start(view.who, d.give);
-  if (has('free')) { const o = famMissions().map(m => m.id); return start(view.who, o[0], { opts: o }); }
+  if (has('free')) { const o = freeOnes().map(m => m.id); return start(view.who, o[0], { opts: o }); }
   if (has('backAssign')) return go({ page: 'assign', who: view.who });
   if (has('cmd') || has('rdv')) { if (has('cmd')) view.cmd = d.cmd; else { view.rdv = d.rdv; view.cmd = $('#cmd').value; } return order(); }
   if (has('send')) { const c = $('#cmd').value.trim(); if (!c) { toast('Dis-lui ce dont tu as besoin.'); return $('#cmd').focus(); } return start(view.who, view.mid, { commande: c, rdv: view.rdv }); }
   if (has('hide')) { showing = false; draw(); return scrollTo(0, 0); }
   if (!w) return;
-  if (mission(w).pari && w.step > 0 && ((has('step') && d.step === '0') || (has('prev') && w.step === 1))) return toast('Tes pronostics sont enregistrés, ils ne changent plus.');
+  if (mission(w).pari && w.step > 0 && ((has('step') && d.step === '0') || (has('prev') && w.step === 1))) return toast('Tes hypothèses sont enregistrées, elles ne changent plus.');
   if (has('step')) { const to = +d.step; if (to <= w.step || advance(w, to)) setStep(w, to); }
   else if (has('next')) { if (advance(w, w.step + 1)) setStep(w, w.step + 1); }
   else if (has('prev')) setStep(w, w.step - 1);
-  else if (has('show')) { showing = true; revealed = false; draw(); scrollTo(0, 0); }
+  else if (has('show')) { showing = true; draw(); scrollTo(0, 0); }
   else if (has('print')) window.print();
   else if ((has('finish') || has('giveBack')) && !w.appris.trim()) { toast('Dernière étape : écris ce que tu as appris.'); $('#appris').focus(); }
   else if (has('finish')) { w.done = true; report(w); save(); draw(); scrollTo(0, 0); }
   else if (has('giveBack')) handIn(w);
   else if (has('sendFile')) giveBack(w);
   else if (has('reopen')) { w.done = false; setStep(w, 2); }
-  else if (has('del')) { if (confirm('Supprimer définitivement cette création de ' + w.name + ' ?')) { S.works = S.works.filter(x => x !== w); save(); go({ page: 'prof' }); } }
-  else if (has('draw')) { w.imprevu = crypto.getRandomValues(new Uint8Array(1))[0] % IMPREVUS.length; save(); main.querySelector('.twist').outerHTML = imprevu(w); }
-  else if (has('reveal')) { revealed = true; draw(); scrollTo(0, 0); }
+  else if (has('del')) { if (confirm('Supprimer définitivement ce travail de ' + w.name + ' ?')) { S.works = S.works.filter(x => x !== w); save(); go({ page: 'prof' }); } }
   else if (has('take')) { Object.assign(w, clean({ ...w, mid: d.take, opts: [], step: 0, ...blank(d.take, w.sport) })); save(); draw(); scrollTo(0, 0); }
+  else if (has('crit')) { const [i, k] = d.crit.split(',').map(Number); while (w.crit.length < 3) w.crit.push(-1); w.crit[i] = w.crit[i] === k ? -1 : k; b.parentElement.querySelectorAll('button').forEach((x, n) => x.setAttribute('aria-pressed', String(w.crit[i] === n))); report(w); save(); }
   else if (has('suite')) { w.suite = w.suite === d.suite ? '' : d.suite; const mot = w.suiteMot; if (w.done && !solo) { finished(w); report(w); } else work(); w.suiteMot = mot; save(); main.querySelector(`[data-suite="${d.suite}"]`).focus({ preventScroll: true }); }
   else if (has('rs')) { const [i, k] = d.rs.split(',').map(Number); w.rows[i].s = w.rows[i].s === k ? -1 : k; save(); repaintRows(w, `[data-rs="${d.rs}"]`); }
   else if (has('radd')) { w.rows.push({ n: '', s: -1, t: '' }); save(); repaintRows(w, `#r${mission(w).suivi.anonyme ? 't' : 'n'}${w.rows.length - 1}`); }
@@ -570,7 +572,8 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target, f = t.files?.[0];
   if ('verif' in t.dataset) view.draft.verif = t.checked;
-  else if (t.dataset.chk) { cur()[t.dataset.chk] = t.checked; if (t.dataset.chk === 'impOk' && t.checked) toast('Noté sur ta fiche.'); save(); }
+  else if (t.dataset.auto) { const w = cur(); while (w.auto.length < 3) w.auto.push(false); w.auto[+t.dataset.auto] = t.checked; save(); }
+  else if (t.dataset.chk) { cur()[t.dataset.chk] = t.checked; save(); }
   else if (t.id === 'photo' && f) { takePhoto(f); t.value = ''; } else if (t.id === 'recv' && f) { receive(f); t.value = ''; }
 });
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
@@ -623,7 +626,7 @@ async function openLink() {
     let w = S.works.find(x => x.id === id);
     if (!w) { w = clean({ id, mid, name, cls, date, adapt, sport, commande, rdv, opts, ...(def ? { def } : {}), ...blank(mid, sport, def ? cleanDef(def) : null), ...(rows?.length ? { rows: rows.map(n => ({ n, s: -1 })) } : {}) }); if (!w) throw 0; S.works.unshift(w); }
     solo = w.id; view = { page: 'work', id: w.id }; save(); return true;
-  } catch { net('Ce lien de mission est incomplet. Scanne à nouveau le QR code.', true); return false; }
+  } catch { net('Ce lien de tâche est incomplet. Scanne à nouveau le QR code.', true); return false; }
 }
 addEventListener('hashchange', () => location.reload());
 addEventListener('pagehide', () => { if (timer) persist().catch(() => {}); });

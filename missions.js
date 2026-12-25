@@ -247,6 +247,49 @@ const ACTIVITES = {
         essai: 'Retrouve ton groupe et guide-le seulement par le geste et le dessin. Qu’est-ce qui passe bien, qu’est-ce qui ne passe pas ?',
         mots: { t1: 'Par le geste', qui: 'Qui a compris ?', plus: ['Le geste qui a tout débloqué', 'Ex. : montrer le centre du terrain après chaque frappe'], moins: ['Ce qui a été mal compris', 'Ex. : ils ont reculé au lieu de se replacer'], t2: 'Un seul geste à changer' } }] }
 };
+/* Tenir un rôle : un vrai outil, trois étapes, peu à écrire. `pour` : les sports concernés. */
+ACTIVITES.roles = {
+  nom: 'Tenir un rôle',
+  securite: 'Reste hors de la zone de pratique. En escalade et en acrosport, tu n’assures pas et tu ne pares pas. Au moindre danger, dis « Stop » et préviens le professeur.',
+  missions: [
+    { id: 'rol-arbitre', role: 'Arbitre', titre: 'Arbitrer des matchs', tenir: 'match', pour: ['badminton', 'pickleball', 'ultimate'],
+      cadeau: 'Il arbitre, compte les points et fait respecter les règles.',
+      brief: ['Relis les règles : tu dois pouvoir les expliquer.', 'Annonce le score à voix haute après chaque point.', 'Un doute ? Fais rejouer le point, calmement.'],
+      reco: ['La règle qui a posé le plus de problèmes', 'Ex. : le service trop haut, je l’ai réexpliqué avant le match suivant'] },
+    { id: 'rol-table', role: 'Responsable de table', titre: 'Gérer la table et le tournoi', tenir: 'poule', pour: ['badminton', 'pickleball', 'ultimate'],
+      cadeau: 'Il gère le temps, les rotations, les scores et le classement.',
+      brief: ['Écris les joueurs ou les équipes : l’app prépare les rotations.', 'Lance le temps, annonce la fin, fais changer.', 'Note les scores tout de suite et annonce les prochains matchs.'],
+      reco: ['Comment perdre moins de temps entre deux matchs', 'Ex. : annoncer les matchs suivants une minute avant la fin'] },
+    { id: 'rol-juge', role: 'Juge', titre: 'Juger des passages', tenir: 'lignes', pour: ['escalade', 'acro'],
+      cadeau: 'Il juge les passages avec les mêmes critères pour tous.',
+      brief: ['Écris ce qui fait un passage réussi, avant de commencer.', 'Juge ce que tu vois, pas la personne.', 'Donne ta décision et une raison courte.'],
+      champs: [['objectif', 'Un passage est réussi si…', 'Ex. : la position est tenue trois secondes', 1]],
+      suivi: { nom: 'Passage', etats: ['Réussi', 'Presque', 'À refaire'], note: 'Ma raison', ex: 'Ex. : tenu deux secondes seulement', depart: 3, min: 3, eleves: true },
+      reco: ['Ce qui manque le plus souvent', 'Ex. : la descente n’est pas contrôlée'] },
+    { id: 'rol-coach', role: 'Coach', titre: 'Coacher un groupe', tenir: 'lignes',
+      cadeau: 'Il suit deux à quatre élèves et les aide à progresser.',
+      brief: ['Choisis un seul objectif pour ton groupe.', 'Observe d’abord, puis donne un conseil court pendant une pause.', 'Regarde l’essai suivant : ton conseil marche-t-il ?'],
+      champs: [['objectif', 'L’objectif de mon groupe', 'Ex. : revenir au centre après chaque frappe', 1]],
+      suivi: { nom: 'Élève', etats: ['Ça marche', 'En progrès', 'À dire autrement'], note: 'Mon conseil', ex: 'Ex. : regarde où il laisse de la place', depart: 2, min: 2, eleves: true },
+      reco: ['Mon conseil le plus utile, et pourquoi', 'Ex. : montrer le geste marche mieux que l’expliquer'] },
+    { id: 'rol-conseil', role: 'Observateur-conseiller', titre: 'Observer et conseiller', tenir: 'compte',
+      cadeau: 'Il compte ce qu’il voit, donne un conseil et vérifie s’il marche.',
+      brief: ['Choisis un élève volontaire et trois points à observer.', 'Compte pendant quelques minutes, puis donne un seul conseil.', 'Compte à nouveau : ton conseil a-t-il marché ?'],
+      reco: ['Ce que mes relevés montrent', 'Ex. : il réussit plus souvent quand il regarde son pied'] }]
+};
+/* Règles essentielles. Le professeur peut en décider autrement : il a toujours le dernier mot. */
+const REGLES = {
+  badminton: ['Le service part d’en bas et va en diagonale.', 'Chaque échange rapporte un point, à celui qui sert ou non.', 'Un volant sur la ligne est bon.', 'Faute si le volant touche le sol dans ton camp, sort, ou si un joueur touche le filet.'],
+  pickleball: ['Le service part d’en bas et va en diagonale.', 'Après le service, la balle rebondit une fois de chaque côté avant toute volée.', 'Pas de volée dans la zone près du filet, la « cuisine ».', 'Un seul rebond par côté.'],
+  ultimate: ['Pas de contact entre les joueurs.', 'On ne marche pas avec le disque : le pied de pivot reste au sol.', 'Disque tombé, sorti ou intercepté : il change d’équipe.', 'En ultimate, les joueurs annoncent leurs fautes. Aide-les à se mettre d’accord.']
+};
+const POINTS = {
+  badminton: ['Revient au centre après sa frappe', 'Vise un espace libre', 'Réussit son service'],
+  pickleball: ['Réussit son service', 'Respecte la cuisine', 'Avance vers le filet au bon moment'],
+  ultimate: ['Réussit sa passe', 'Se démarque après sa passe', 'Garde son pied de pivot au sol'],
+  escalade: ['Regarde son pied en le posant', 'Pousse sur ses jambes', 'Garde les bras tendus au repos'],
+  acro: ['Tient la position trois secondes', 'Monte et descend en contrôle', 'Reste gainé']
+};
 /* Aménagements : ils changent les conseils donnés, jamais la valeur du travail. */
 const AMENAGEMENTS = {
   assis: ['Reste assis', 'Installe-toi à un endroit fixe. Ce sont tes camarades qui viennent te voir.'],
@@ -276,6 +319,11 @@ const IDEES = {
 /* Ce que l'élève apprend dans chaque tâche. Se lit après « Il apprend à » ou « Tu apprends à ».
    Une tâche sans apprentissage clair n'a pas sa place ici. */
 const APPRENDS = {
+  'rol-arbitre': 'connaître les règles, décider vite et rester juste',
+  'rol-table': 'organiser un tournoi et gérer le temps pour que tout le monde joue',
+  'rol-juge': 'juger avec des critères clairs, les mêmes pour tous',
+  'rol-coach': 'donner un conseil court et vérifier son effet',
+  'rol-conseil': 'observer avec des chiffres et en tirer un conseil',
   'esc-topo': 'lire une voie et repérer les moments où l’on peut économiser ses forces',
   'esc-defi': 'relier une contrainte à ce qu’elle fait progresser : équilibre, précision ou relâchement',
   'esc-avantapres': 'observer un geste, isoler une cause et donner un conseil utile',
@@ -306,6 +354,7 @@ const APPRENDS = {
 };
 /* Classement des tâches. Jeune reporter reste une option, en dehors de ces catégories. */
 const CATEGORIES = {
+  role: ['rol-arbitre', 'rol-table', 'rol-juge', 'rol-coach', 'rol-conseil'],
   observer: ['ast-radar', 'esc-avantapres', 'acr-critique', 'bad-plan', 'pic-detective', 'sec-prono', 'ast-pepites'],
   aider: ['ast-sos', 'sec-muet', 'pic-regle', 'esc-topo'],
   concevoir: ['esc-defi', 'acr-scenario', 'acr-scene', 'bad-atelier', 'pic-jeu', 'ult-tactique', 'ult-jeu', 'sec-maitre'],
@@ -313,6 +362,11 @@ const CATEGORIES = {
 };
 /* Critères de réussite : l'élève se vérifie, le professeur valide. */
 const CRITERES = {
+  'rol-arbitre': ['Le score est annoncé et juste', 'Les règles sont appliquées de la même façon pour tous', 'Les décisions sont expliquées calmement'],
+  'rol-table': ['Les scores sont tous notés', 'Les rotations s’enchaînent sans attente', 'Tout le monde sait où et quand jouer'],
+  'rol-juge': ['Le critère est annoncé avant de juger', 'Il est le même pour tous', 'Chaque décision a une raison'],
+  'rol-coach': ['L’objectif du groupe est clair', 'Les conseils sont courts et respectueux', 'L’effet de chaque conseil est vérifié'],
+  'rol-conseil': ['Les relevés sont faits sur les mêmes points', 'Le conseil s’appuie sur les relevés', 'Une deuxième observation vérifie le conseil'],
   'esc-topo': ['Les points clés de la voie sont bien placés', 'Chaque conseil est court et applicable', 'Un grimpeur s’en est servi'],
   'esc-defi': ['Chaque consigne vise un progrès précis', 'La difficulté augmente', 'Les camarades la reformulent correctement'],
   'esc-avantapres': ['Le constat repose sur des faits observés', 'Un seul conseil, réalisable tout de suite', 'L’effet du conseil est vérifié au second passage'],

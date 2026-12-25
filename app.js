@@ -545,6 +545,8 @@ if (inCarnet) {
     load(c.state); classe = c;
     const a = SPORTS.find(k => String(c.activity || '').toLowerCase().includes(ACTIVITES[k].nom.toLowerCase())); if (a) S.act = a;
     net(`Connecté au carnet · ${c.class.name} · ${frDate(c.date)}`); draw();
+    // Travaux du jour déjà terminés : leur bilan rejoint la fiche si le carnet ne l'avait pas encore.
+    S.works.filter(w => w.done && w.date === c.date).forEach(report);
   }).catch(e => { net('Le carnet ne répond pas. Ferme puis rouvre l’application. ' + e.message, true); main.innerHTML = ''; });
 } else {
   try { load(JSON.parse(localStorage.getItem(KEY))); } catch { }

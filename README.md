@@ -20,7 +20,11 @@ Chaque tâche a un **apprentissage**, une **application avec la classe** et des 
 
 ## Autonomie et contrôle
 
-Par défaut, l'élève travaille seul du début à la fin : consignes, critères, aide « Je suis bloqué », vérification de sa sécurité. Dès le départ, il sait que son travail est relevé. À la fin, le professeur voit l'essentiel (trace du travail, ce que l'élève a appris, sa question) et choisit « Valider » ou « À compléter ». La validation avant application reste possible, au choix.
+Par défaut, l'élève travaille seul du début à la fin : consignes, critères, aide « Je suis bloqué », vérification de sa sécurité. Dès le départ, il sait que son travail est relevé. À la fin, le professeur voit l'essentiel (trace du travail, ce que l'élève a appris, sa question) et choisit « Valider » ou « À compléter ». La validation avant application est possible au choix, et obligatoire pour les tâches de conception qui nécessitent un contrôle de sécurité. Le professeur vérifie la préparation puis communique le code propre à la mission depuis « Code professeur ». Le code n’est pas contenu dans le QR d’attribution : l’élève le saisit sur son appareil. Aucun serveur n’est nécessaire. Ce dispositif facilite le contrôle pédagogique, ce n’est pas une authentification forte.
+
+Une mission exige ses réponses essentielles et un ajustement expliqué. Si l’essai ne peut pas avoir lieu, l’élève indique pourquoi et prépare ce qu’il vérifiera plus tard. Un tournoi interrompu affiche le nombre de matchs enregistrés et un classement provisoire.
+
+« À compléter » permet de préciser le retour et d’afficher un QR de correction. L’élève le scanne sur l’iPad qui contient son travail original, avant l’effacement automatique des travaux terminés le lendemain. Il retrouve ses réponses et la demande du professeur.
 
 ## Pendant la séance
 

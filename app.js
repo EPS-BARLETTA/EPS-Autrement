@@ -64,7 +64,7 @@ function clean(w) {
     items: list(w.items, 40).filter(i => KIND.includes(i?.k)).map(i => ({ k: i.k, x: num(i.x, 0, 600), y: num(i.y, 0, 900), ...(i.k === 'fleche' || i.k === 'passe' ? { x2: num(i.x2, 0, 600), y2: num(i.y2, 0, 900) } : {}), ...(i.k === 'num' ? { t: str(i.t, 160) } : {}) })),
     hits: list(w.hits, 60).filter(h => ['g', 'p', 'n'].includes(h?.r)).map(h => ({ x: num(h.x, 0, 600), y: num(h.y, 0, 350), r: h.r })),
     cards: list(w.cards, 10).map(c => ({ t: str(c?.t, 120), d: str(c?.d, 300), m: num(c?.m, 1, 15) })), photo,
-    accord: w.accord === true, noTry: w.noTry === true, who: list(w.who, 40).map(x => str(x, 40)).filter(Boolean),
+    accord: w.accord === true, noTry: w.noTry === true, noTryReason: str(w.noTryReason, 400), approvalCode: /^[A-F0-9]{8}$/.test(w.approvalCode) ? w.approvalCode : '', approvalHash: /^[a-f0-9]{64}$/.test(w.approvalHash) ? w.approvalHash : '', approvalProof: /^[A-F0-9]{8}$/.test(w.approvalProof) ? w.approvalProof : '', approved: w.approved === true, correction: str(w.correction, 320), correctionRev: Number.isSafeInteger(w.correctionRev) ? w.correctionRev : 0, who: list(w.who, 40).map(x => str(x, 40)).filter(Boolean),
     plus: str(w.plus, 400), moins: str(w.moins, 400), valid: w.valid === true, t0: Number.isFinite(w.t0) ? w.t0 : 0, t1: Number.isFinite(w.t1) ? w.t1 : 0, question: str(w.question, 300), verdict: ['ok', 'todo'].includes(w.verdict) ? w.verdict : '', auto: list(w.auto, 3).map(x => x === true), crit: list(w.crit, 3).map(x => [0, 1].includes(x) ? x : -1), change: str(w.change, 400), appris: str(w.appris, 400), titre: str(w.titre, 80),
     ...(m.tenir && m.tenir !== 'lignes' ? { jeu: cleanJeu(m.tenir, w.jeu, SPORTS.includes(w.sport) ? w.sport : 'badminton') } : {}),
     forts: list(w.forts, 3).filter(x => FORTS.includes(x)), mot: str(w.mot, 200)
@@ -158,9 +158,9 @@ const names3 = x => [0, 1, 2].map(i => str(Array.isArray(x) ? x[i] : '', 60));
 function cleanJeu(kind, j, sport) {
   j = j && typeof j === 'object' ? j : {}; const list = (x, n) => Array.isArray(x) ? x.slice(0, n) : [], seq = (x, re) => str(x, 300).replace(re, ''), pt = x => Number.isFinite(x) ? num(Math.round(x), 0, 99) : null;
   if (kind === 'match') return { a: str(j.a, 40), b: str(j.b, 40), but: [0, 11, 15, 21].includes(j.but) ? j.but : 0, h: seq(j.h, /[^ab]/g), fini: list(j.fini, 40).map(x => ({ a: str(x?.a, 40), b: str(x?.b, 40), pa: pt(x?.pa) || 0, pb: pt(x?.pb) || 0 })) };
-  if (kind === 'compte') return { n: str(j.n, 40), cr: Array.isArray(j.cr) ? names3(j.cr) : [...POINTS[sport]], av: seq(j.av, /[^0-5]/g), ap: seq(j.ap, /[^0-5]/g), cs: str(j.cs, 200), ph: Number.isFinite(j.ph) ? num(j.ph | 0, 0, 3) : j.t === 1 ? 2 : 0, fini: list(j.fini, 8).map(x => ({ n: str(x?.n, 40), cr: names3(x?.cr), av: seq(x?.av, /[^0-5]/g), ap: seq(x?.ap, /[^0-5]/g), cs: str(x?.cs, 200) })) };
+  if (kind === 'compte') return { n: str(j.n, 40), cr: Array.isArray(j.cr) ? names3(j.cr) : [...POINTS[sport]], av: seq(j.av, /[^0-5]/g), ap: seq(j.ap, /[^0-5]/g), cs: str(j.cs, 200), noRepeat: j.noRepeat === true, ph: Number.isFinite(j.ph) ? num(j.ph | 0, 0, 3) : j.t === 1 ? 2 : 0, fini: list(j.fini, 8).map(x => ({ n: str(x?.n, 40), cr: names3(x?.cr), av: seq(x?.av, /[^0-5]/g), ap: seq(x?.ap, /[^0-5]/g), cs: str(x?.cs, 200), noRepeat: x?.noRepeat === true })) };
   if (kind === 'poule') { const eq = list(j.eq, 10).map(x => str(x, 40).trim()).filter(Boolean), sc = {}; for (const [k, v] of Object.entries(j.sc && typeof j.sc === 'object' ? j.sc : {}).slice(0, 45)) if (/^\d-\d$/.test(k) && Array.isArray(v)) sc[k] = [pt(v[0]), pt(v[1])];
-    const min = num(j.min | 0 || 5, 1, 20); return { eq, ter: num(j.ter | 0 || 2, 1, 6), min, rot: num(j.rot | 0, 0, 44), sc, fin: Number.isFinite(j.fin) ? j.fin : 0, reste: Number.isFinite(j.reste) ? num(j.reste, 0, min * 60000) : min * 60000 }; }
+    const min = num(j.min | 0 || 5, 1, 20); return { eq, ter: num(j.ter | 0 || 2, 1, 6), min, rot: num(j.rot | 0, 0, 44), sc, partial: j.partial === true, fin: Number.isFinite(j.fin) ? j.fin : 0, reste: Number.isFinite(j.reste) ? num(j.reste, 0, min * 60000) : min * 60000 }; }
   return null;
 }
 const count = (h, c) => h.split(c).length - 1, nb = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`;
@@ -169,6 +169,8 @@ const nomA = (j, k) => j[k].trim() || NOMS[k];
 const over = j => { const a = count(j.h, 'a'), b = count(j.h, 'b'); return j.but && Math.max(a, b) >= j.but && Math.abs(a - b) >= 2 ? (a > b ? 'a' : 'b') : ''; };
 const matchs = j => [...j.fini, ...(j.h ? [{ a: nomA(j, 'a'), b: nomA(j, 'b'), pa: count(j.h, 'a'), pb: count(j.h, 'b') }] : [])];
 const played = j => Object.values(j.sc).filter(s => s[0] !== null && s[1] !== null).length;
+const totalMatches = j => j.eq.length * (j.eq.length - 1) / 2;
+const incompletePoule = j => played(j) < totalMatches(j);
 const vus = j => [...j.fini, ...(j.av || j.ap ? [j] : [])];
 const taps = (h, i) => [count(h, String(i * 2 + 1)), count(h, String(i * 2))];     // [réussi, à revoir]
 const pct = ([o, k]) => o + k ? Math.round(o / (o + k) * 100) : null;
@@ -176,7 +178,7 @@ const pct = ([o, k]) => o + k ? Math.round(o / (o + k) * 100) : null;
 function roleSum(w) {
   const m = mission(w), j = w.jeu;
   if (m.tenir === 'match') return plural(matchs(j).length, 'match arbitré', 'matchs arbitrés');
-  if (m.tenir === 'poule') return `${played(j)} scores notés sur ${j.eq.length * (j.eq.length - 1) / 2}, ${j.eq.length} joueurs ou équipes`;
+  if (m.tenir === 'poule') return `${incompletePoule(j) ? (j.partial ? 'Tournoi interrompu · ' : 'Tournoi en cours · ') : 'Tournoi complet · '}${played(j)} match(s) sur ${totalMatches(j)}, ${j.eq.length} joueurs ou équipes`;
   if (m.tenir === 'compte') return `${plural(vus(j).length, 'élève observé', 'élèves observés')}, ${plural(vus(j).reduce((n, x) => n + x.av.length + x.ap.length, 0), 'observation notée', 'observations notées')}`;
   return used(w).length + (m.id === 'rol-coach' ? ' conseils suivis' : ' passages jugés');
 }
@@ -211,7 +213,7 @@ function matchUI(j) {
 const finis = l => `<ul class="found">${l.map(x => `<li>${esc(x.a || NOMS.a)} <b>${x.pa} – ${x.pb}</b> ${esc(x.b || NOMS.b)}</li>`).join('')}</ul>`;
 const clock = ms => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const left = j => j.fin ? Math.max(0, j.fin - Date.now()) : j.reste;
-const tableUI = j => `<div class="scroll"><table class="rank"><thead><tr><th>Rang</th><th>Nom</th><th>Joués</th><th>Gagnés</th><th>Points</th><th>Écart</th></tr></thead><tbody>${Poule.table(j.eq, j.sc).map((x, i) => `<tr><td>${i + 1}</td><th>${esc(x.name)}</th><td>${x.j}</td><td>${x.v}</td><td><b>${x.pts}</b></td><td>${x.diff > 0 ? '+' : ''}${x.diff}</td></tr>`).join('')}</tbody></table></div><p class="soft">Victoire 3 points, nul 2, défaite 1. À égalité, l’écart de points décide.</p>`;
+const tableUI = j => `<p class="box ${incompletePoule(j) ? 'press' : 'gift'}"><b>${incompletePoule(j) ? (j.partial ? 'Tournoi interrompu — classement provisoire' : 'Classement provisoire') : 'Classement final'}</b><br>${played(j)} match(s) sur ${totalMatches(j)} enregistré(s).</p><div class="scroll"><table class="rank"><thead><tr><th>Rang</th><th>Nom</th><th>Joués</th><th>Gagnés</th><th>Points</th><th>Écart</th></tr></thead><tbody>${Poule.table(j.eq, j.sc).map((x, i) => `<tr><td>${i + 1}</td><th>${esc(x.name)}</th><td>${x.j}</td><td>${x.v}</td><td><b>${x.pts}</b></td><td>${x.diff > 0 ? '+' : ''}${x.diff}</td></tr>`).join('')}</tbody></table></div><p class="soft">Victoire 3 points, nul 2, défaite 1. À égalité, l’écart de points décide.</p>`;
 function pouleUI(j) {
   const R = Poule.rotations(j.eq.length, j.ter); j.rot = Math.min(j.rot, R.length - 1);
   const r = R[j.rot], busy = new Set(r.flat()), rest = j.eq.filter((_, i) => !busy.has(i)), nx = R[j.rot + 1];
@@ -254,7 +256,9 @@ function roleReady(w, to) {
   if (m.tenir === 'compte' && !j.cr.some(x => x.trim())) return ['Écris au moins un point à observer.', 0];
   if (m.tenir === 'lignes' && !w.f.objectif.trim()) return ['Remplis d’abord la case.', 0];
   if (to < 2) return null;
-  const why = m.tenir === 'match' ? !matchs(j).length && 'Arbitre au moins un match.' : m.tenir === 'poule' ? !played(j) && 'Note au moins un score.' : m.tenir === 'compte' ? (!vus(j).some(x => x.av.length >= 5) && `Tu as ${plural(j.av.length, 'observation', 'observations')} sur 5. Regarde encore, et touche « Réussi » ou « À revoir » à chaque action vue.`) : used(w).length < m.suivi.min && `Il te manque des lignes : ${used(w).length} sur ${m.suivi.min}. Écris le nom et choisis un état.`;
+  const validObservation = x => x.n.trim() && x.av.length >= 5 && x.cs.trim() && (x.ap.length > 0 || x.noRepeat);
+  const obs = m.tenir === 'compte' ? vus(j) : [];
+  const why = m.tenir === 'match' ? !matchs(j).length && 'Arbitre au moins un match.' : m.tenir === 'poule' ? !played(j) && 'Note au moins un score.' : m.tenir === 'compte' ? (!obs.length || !obs.every(validObservation)) && 'Termine au moins une observation : cinq relevés, un conseil et un nouvel essai (ou indique que tu ne peux pas revoir l’élève).' : used(w).length < m.suivi.min && `Il te manque des lignes : ${used(w).length} sur ${m.suivi.min}. Écris le nom, choisis un état et précise ta raison ou ton conseil.`;
   return why ? [why, 1] : null;
 }
 function workRole(w) {
@@ -298,13 +302,15 @@ function roleClick(w, d, b) {
   else if (has('unpt')) { j.h = j.h.slice(0, -1); repaintJeu(w, '[data-unpt]'); }
   else if (has('endmatch')) { if (j.fini.length >= 40) return toast('40 matchs : la liste est pleine.'), true; j.fini.push(matchs(j).at(-1)); Object.assign(j, { a: '', b: '', h: '' }); repaintJeu(w, '#j-a'); toast('Match enregistré. Écris les noms suivants.'); }
   else if (has('jeq')) { const on = j.eq.includes(d.jeq); if (!on && j.eq.length >= 10) return toast('10 au maximum par poule.'), true; j.eq = on ? j.eq.filter(x => x !== d.jeq) : [...j.eq, d.jeq]; b.setAttribute('aria-pressed', String(!on)); $('#j-eq').value = j.eq.join('\n'); $('#plan').textContent = planText(j); }
-  else if (has('jreset')) { if (!confirm('Effacer tous les scores de cette poule ?')) return true; Object.assign(j, { sc: {}, rot: 0, fin: 0, reste: full }); work(); }
+  else if (has('jreset')) { if (!confirm('Effacer tous les scores de cette poule ?')) return true; Object.assign(j, { sc: {}, partial: false, rot: 0, fin: 0, reste: full }); work(); }
   else if (has('jn')) { const [k, n] = d.jn.split(','); j[k] = num(j[k] + +n, 1, k === 'ter' ? 6 : 20); if (k === 'min') { j.fin = 0; j.reste = j.min * 60000; } b.parentElement.querySelector('output').textContent = j[k] + (k === 'min' ? ' min' : ''); $('#plan').textContent = planText(j); }
   else if (has('chrono')) { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { } if (j.fin) { j.reste = left(j); j.fin = 0; } else j.fin = Date.now() + (j.reste || full); stayOn(!!j.fin); repaintJeu(w, '[data-chrono]'); }
   else if (has('chrono0')) { j.fin = 0; j.reste = full; stayOn(false); repaintJeu(w, '[data-chrono]'); }
   else if (has('rot')) { const miss = +d.rot > 0 && Poule.rotations(j.eq.length, j.ter)[j.rot].some(p => (j.sc[p.join('-')] || [null]).includes(null)); j.rot += +d.rot; j.fin = 0; j.reste = full; stayOn(false); repaintJeu(w, '[data-chrono]'); main.querySelector('.clock').scrollIntoView({ block: 'start' }); if (miss) toast('Il manque un score dans la rotation précédente.'); }
   else if (has('ph')) {
     const to = +d.ph;
+    if (to === 3 && j.ph === 1) j.noRepeat = true;
+    if (to === 2) j.noRepeat = false;
     if (to === 1 && j.ph === 0 && j.av.length < 5) return toast(`Encore ${plural(5 - j.av.length, 'observation', 'observations')} : touche « Réussi » ou « À revoir » à chaque action vue.`), true;
     if (to > 1 && j.ph === 1 && !j.cs.trim()) { toast('Écris d’abord ton conseil.'); $('#j-cs').focus(); return true; }
     if (to === 3 && j.ph === 2 && !j.ap) return toast('Observe-le encore : touche « Réussi » ou « À revoir ».'), true;
@@ -312,7 +318,7 @@ function roleClick(w, d, b) {
   }
   else if (has('tap')) { const k = j.ph === 2 ? 'ap' : 'av'; if (j[k].length < 300) j[k] += d.tap; repaintJeu(w, `[data-tap="${d.tap}"]`); }
   else if (has('untap')) { const k = j.ph === 2 ? 'ap' : 'av'; j[k] = j[k].slice(0, -1); repaintJeu(w, '[data-untap]'); }
-  else if (has('autre')) { j.fini.push({ n: j.n, cr: [...j.cr], av: j.av, ap: j.ap, cs: j.cs }); Object.assign(j, { n: '', av: '', ap: '', cs: '', ph: 0 }); repaintJeu(w, '#j-n'); main.querySelector('.dots').scrollIntoView({ block: 'start' }); toast('Résultat gardé. Écris le prénom suivant.'); }
+  else if (has('autre')) { j.fini.push({ n: j.n, cr: [...j.cr], av: j.av, ap: j.ap, cs: j.cs, noRepeat: j.noRepeat }); Object.assign(j, { n: '', av: '', ap: '', cs: '', noRepeat: false, ph: 0 }); repaintJeu(w, '#j-n'); main.querySelector('.dots').scrollIntoView({ block: 'start' }); toast('Résultat gardé. Écris le prénom suivant.'); }
   else return false;
   save(); return true;
 }
@@ -320,7 +326,7 @@ function roleClick(w, d, b) {
 /* ---------- Page de l'élève : eleve.html ---------- */
 function eleve() {
   hero('Ma tâche', 'Scanne le QR code que ton professeur te montre.', S.works[0] ? terrain(S.works[0]) : 'badminton');
-  main.innerHTML = `<section class="back"><div><h2>Recevoir ma tâche</h2><p>Ta page s’ouvre dès que le code est lu.</p></div><button class="go" data-scan>Scanner ma tâche</button></section>${S.works.length ? `<section><h2>Sur cet iPad</h2><ul class="list">${S.works.map(w => `<li><div><b>${esc(w.name)}</b><br><span class="soft">${esc(w.cls)} · ${frDate(w.date)}</span></div><div>${w.opts.length ? 'Tâche à choisir' : mission(w).titre}<br><span class="${w.done ? 'ok' : 'role'}">${w.done ? 'Terminé, à montrer au professeur' : 'En cours'}</span></div><div class="row"><button class="go" data-open="${w.id}">${w.done ? 'Revoir et rendre' : 'Continuer'}</button></div></li>`).join('')}</ul></section>` : ''}`;
+  main.innerHTML = `<section class="back"><div><h2>Recevoir ma tâche</h2><p>Scanne une nouvelle mission ou une correction donnée par ton professeur.</p></div><button class="go" data-scan>Scanner ma tâche / correction</button></section>${S.works.length ? `<section><h2>Sur cet iPad</h2><ul class="list">${S.works.map(w => `<li><div><b>${esc(w.name)}</b><br><span class="soft">${esc(w.cls)} · ${frDate(w.date)}</span></div><div>${w.opts.length ? 'Tâche à choisir' : mission(w).titre}<br><span class="${w.done ? 'ok' : 'role'}">${w.done ? 'Terminé, à montrer au professeur' : 'En cours'}</span></div><div class="row"><button class="go" data-open="${w.id}">${w.done ? 'Revoir et rendre' : 'Continuer'}</button></div></li>`).join('')}</ul></section>` : ''}`;
 }
 
 /* ---------- Écran professeur ---------- */
@@ -330,7 +336,7 @@ const STATE = ['Prépare', 'Applique', 'Ajuste', 'Rend compte'];
 const stateOf = w => mission(w).tenir && !w.done ? 'Pas encore rendu · ' + ['prépare', 'tient son rôle', '', 'rend compte'][w.step] : w.done ? (w.verdict === 'ok' ? 'Validé' : w.verdict === 'todo' ? 'À compléter' : 'Rendu, à contrôler') : 'Pas encore rendu · ' + (live(w) ? ['prépare', 'applique', 'conclut', 'rend compte'] : ['prépare', 'applique', 'ajuste', 'rend compte'])[w.step];
 function workRow(w) {
   const m = mission(w);
-  return `<li><div><b>${esc(w.name)}</b><br><span class="soft">${esc(w.cls)} · ${frDate(w.date)}</span></div><div><b class="sport">${ACTIVITES[terrain(w)].nom}</b><br>${w.opts.length ? 'Tâche au choix de l’élève' : m.titre}${title(w) !== m.titre ? ' : ' + esc(title(w)) : ''}<br><span class="${w.done ? 'ok' : 'role'}">${stateOf(w)}</span>${w.rdv && w.rdv !== RDV[0] && !w.done ? `<br><span class="soft">Point ensemble : ${esc(low(w.rdv))}</span>` : ''}</div><div class="row"><button class="${w.done && !w.verdict ? 'go' : ''}" data-open="${w.id}">${w.done ? (w.verdict ? 'Voir' : 'Contrôler') : 'Ouvrir'}</button>${w.done ? '' : `<button data-qr="${w.id}">QR code</button><button data-change="${w.id}">Changer</button>`}</div></li>`;
+  return `<li><div><b>${esc(w.name)}</b><br><span class="soft">${esc(w.cls)} · ${frDate(w.date)}</span></div><div><b class="sport">${ACTIVITES[terrain(w)].nom}</b><br>${w.opts.length ? 'Tâche au choix de l’élève' : m.titre}${title(w) !== m.titre ? ' : ' + esc(title(w)) : ''}<br><span class="${w.done ? 'ok' : 'role'}">${stateOf(w)}</span>${w.rdv && w.rdv !== RDV[0] && !w.done ? `<br><span class="soft">Point ensemble : ${esc(low(w.rdv))}</span>` : ''}</div><div class="row"><button class="${w.done && !w.verdict ? 'go' : ''}" data-open="${w.id}">${w.done ? (w.verdict ? 'Voir' : 'Contrôler') : 'Ouvrir'}</button>${w.done ? (w.verdict === 'todo' ? `<button data-correction-qr="${w.id}">QR de correction</button>` : '') : `<button data-qr="${w.id}">QR code</button>${canNeedApproval(w) ? `<button data-approval-show="${w.id}">Code professeur</button>` : ''}<button data-change="${w.id}">Changer</button>`}</div></li>`;
 }
 function prof() {
   const d = classe?.date || today(), a = S.act;
@@ -379,7 +385,7 @@ function assign() {
   <section style="margin-top:8px">${S.fam === 'perso' ? customList(true) : famMissions().map(m => `<article class="miss"><p class="role">${m.role}</p><h3>${m.titre}</h3><p class="soft">${m.cadeau}${m.classe ? `<br><b>Pour la classe :</b> ${m.classe}` : ''}<br><b>Il apprend à</b> ${m.apprend}.</p><button class="go" data-give="${m.id}">${m.commande ? 'Préciser la demande' : 'Confier'}</button></article>`).join('')}
   ${S.fam === 'perso' || freeOnes().length < 2 ? '' : `<div class="miss"><h3>Il choisit lui-même</h3><p class="soft">Il compare ${freeOnes().length} tâches sur son iPad et en retient une.</p><button data-free>Le laisser choisir</button></div>`}</section>
   ${S.fam === 'reporter' ? '' : '<p class="plus">En complément : <button data-fam="reporter">Jeune reporter</button></p>'}
-  <section><h2>Pendant la séance</h2><div class="row" style="margin-top:12px"><button data-valid="0" aria-pressed="${p.valid !== true}">En autonomie, je relève à la fin</button><button data-valid="1" aria-pressed="${p.valid === true}">Je valide avant l’application</button></div></section>
+  <section><h2>Pendant la séance</h2><div class="row" style="margin-top:12px"><button data-valid="0" aria-pressed="${p.valid !== true}">En autonomie, je relève à la fin</button><button data-valid="1" aria-pressed="${p.valid === true}">Je valide avant l’application</button></div><p class="soft" style="margin-top:8px">Un code professeur sera demandé avant de commencer les tâches qui nécessitent un contrôle de sécurité, même en autonomie.</p></section>
   <section><h2>Un aménagement ?</h2><p class="soft" style="margin:4px 0 12px">Facultatif. Il adapte les conseils. N’indique jamais de motif médical.</p><div class="row">${Object.entries(AMENAGEMENTS).map(([k, x]) => `<button data-adapt="${k}" aria-pressed="${p.adapt.includes(k)}">${x[0]}</button>`).join('')}</div></section>
   <div class="row end"><button data-home>Retour</button></div>`;
 }
@@ -417,8 +423,51 @@ const toolsUI = w => (mission(w).outils || []).map(o => `<div data-part="${o}" s
 const part = (w, o) => o === 'plan' ? boardUI(w) : o === 'impacts' ? hitsUI(w) : o === 'cartes' ? cardsUI(w) : mission(w).champs.map(c => area('f.' + c[0], c[1], c[2], w.f[c[0]], c[3], c[4])).join('');
 const repaint = o => { const e = main.querySelector(`[data-part=${o}]`); if (e) e.innerHTML = part(cur(), o); };
 const repaintRows = (w, focus) => { if (mission(w).tenir) return repaintJeu(w, focus); main.querySelector('[data-part=suivi]').innerHTML = rowsUI(w); if (focus) main.querySelector(focus)?.focus({ preventScroll: true }); };
-const filled = w => { const t = Object.values(w.f).filter(x => x.trim()).length, need = (mission(w).champs || []).length; return (mission(w).outils || []).every(o => o === 'textes' ? t >= Math.min(mission(w).min || 2, need) : o === 'plan' ? w.items.length >= 3 : o === 'impacts' ? w.hits.length >= 6 : w.cards.filter(c => c.t.trim()).length >= 2); };
-const MISSING = w => { const m = mission(w); if (!m.outils) return ''; if (m.outils.includes('plan') && w.items.length < 3) return 'Pose au moins 3 éléments sur ton dessin.'; if (m.outils.includes('impacts') && w.hits.length < 6) return 'Note au moins 6 coups sur la carte.'; if (m.outils.includes('cartes') && w.cards.filter(c => c.t.trim()).length < 2) return 'Remplis au moins 2 ' + m.cartes.nom.toLowerCase() + 's.'; return m.min ? 'Ton travail n’est pas encore assez complet : remplis au moins ' + m.min + ' cases.' : 'Réponds au moins à deux questions.'; };
+// Champs essentiels propres à la mission. Les champs accessoires des reporters restent facultatifs.
+const ESSENTIELS = { 'ast-relais': ['fait', 'cle', 'pret'], 'rep-article': ['sport', 'angle', 'titre', 'chapo', 'recit'], 'rep-interview': ['qui', 'titre', 'q1', 'r1', 'q2', 'r2', 'q3', 'r3'], 'rep-radio': ['sport', 'titre', 'accroche', 'info', 'chute'] };
+function MISSING(w) {
+  const m = mission(w), champs = m.champs || [], outils = m.outils || [];
+  if (outils.includes('textes')) {
+    const keys = ESSENTIELS[w.mid] || champs.map(c => c[0]), manque = champs.find(c => keys.includes(c[0]) && !w.f[c[0]]?.trim());
+    if (manque) return 'Complète la réponse : « ' + manque[1] + ' ».';
+    if (champs.filter(c => w.f[c[0]]?.trim()).length < Math.min(m.min || 0, champs.length)) return 'Complète au moins ' + m.min + ' réponses.';
+    if (m.journal && (!!w.f.citation?.trim() !== !!w.f.auteurcit?.trim())) return 'Indique à la fois la citation et son auteur, ou laisse les deux vides.';
+  }
+  if (outils.includes('plan') && w.items.length < 3) return 'Pose au moins 3 éléments sur ton dessin.';
+  if (w.mid === 'esc-topo' && w.items.filter(i => i.k === 'num' && i.t?.trim()).length < 3) return 'Annote le départ, le repos et le passage difficile : trois points avec un conseil chacun.';
+  if (outils.includes('impacts') && w.hits.length < 6) return 'Note au moins 6 coups sur la carte.';
+  const cards = ['esc-defi', 'sec-maitre', 'acr-scenario'].includes(w.mid) ? 3 : 2;
+  if (outils.includes('cartes') && w.cards.filter(c => c.t.trim() && c.d.trim()).length < cards) return 'Complète au moins ' + cards + ' ' + m.cartes.nom.toLowerCase() + 's avec leur description.';
+  return '';
+}
+const filled = w => !MISSING(w);
+// Le code reste sur l’iPad professeur. Le lien élève contient uniquement son empreinte.
+const needsApproval = w => w.valid || !!(mission(w).verif && mission(w).act !== 'reporter');
+const canNeedApproval = w => needsApproval(w) || w.opts.some(k => { const m = MISSIONS.get(k); return m?.verif && m.act !== 'reporter'; });
+const approvalDigest = async (id, value) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id + ':' + value))), b => b.toString(16).padStart(2, '0')).join('');
+async function ensureApproval(w) {
+  if (w.approvalCode && w.approvalHash) return;
+  const code = uid().slice(0, 8).toUpperCase(), hash = await approvalDigest(w.id, code);
+  w.approvalCode = code; w.approvalHash = hash; w.approved = false; w.approvalProof = ''; await persist();
+}
+function approvalPanel(w) {
+  if (!needsApproval(w)) return '';
+  if (w.approved) return '<p class="box gift noshow"><b>Préparation autorisée par le professeur.</b></p>';
+  return `<section class="box safe noshow"><h2>Validation avant de commencer</h2><p>Montre ta préparation au professeur. Il te communiquera son code après avoir donné son accord.</p>${w.approvalHash ? '<label class="t" for="approvalInput">Code du professeur</label><div class="row"><input type="text" id="approvalInput" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="8 caractères"><button class="go" data-approval-check>Vérifier le code</button></div>' : '<p>Demande au professeur de régénérer le QR code de ta mission.</p>'}</section>`;
+}
+async function checkApproval(w) {
+  const input = $('#approvalInput'), code = input?.value.trim().toUpperCase();
+  const why = mission(w).tenir ? roleReady(w, 1)?.[0] : MISSING(w); if (why) return toast(why);
+  if (!code || !/^[A-F0-9]{8}$/.test(code)) return toast('Entre les 8 caractères du code du professeur.');
+  try { if (await approvalDigest(w.id, code) !== w.approvalHash) return toast('Code incorrect. Demande à ton professeur.'); } catch { return toast('Vérification indisponible sur cet appareil.'); }
+  w.approved = true; w.approvalProof = code; save(); draw(); toast('Accord du professeur enregistré.');
+}
+async function showApproval(w) {
+  if (ELEVE || !w || !canNeedApproval(w)) return;
+  try { await ensureApproval(w); } catch { return toast('Code indisponible sur cet appareil.'); }
+  modal(`<h2 id="dlgT">Autorisation · ${esc(w.name)}</h2><p>Vérifie la préparation et la sécurité avant de communiquer ce code à l’élève.</p><p class="box gift big" style="font-size:2rem;text-align:center;letter-spacing:0.14em">${esc(w.approvalCode)}</p><p class="soft">Ce code est propre à cette mission. L’élève le saisit sur son iPad.</p><div class="row end"><button class="go" data-close>Fermer</button></div>`);
+}
+
 const tips = w => w.adapt.map(k => `<p class="box gift">${AMENAGEMENTS[k][1]}</p>`).join('');
 function steps(w) { return `<nav class="steps noshow" aria-label="Étapes">${NAMES.map((n, i) => `<button data-step="${i}" ${i === w.step ? 'aria-current="step"' : ''} class="${i < w.step ? 'past' : ''}"><span>${i + 1}. ${n}<small>${PLAN[i]}</small></span></button>`).join('')}</nav>`; }
 const goal = w => mission(w).apprend ? `<p class="box gift"><b>Tu apprends à</b><br>${mission(w).apprend}.</p>` : '';
@@ -439,7 +488,7 @@ function nowText(w) {
 const more = w => `<details class="box"><summary><b>Ce que j’apprends et comment réussir</b></summary><p style="margin-top:8px">Tu apprends à ${mission(w).apprend || 'mieux comprendre l’activité'}.</p>${mission(w).criteres?.length ? `<ul>${mission(w).criteres.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}</details>`;
 const todo = l => `<ol class="todo">${l.map(b => `<li>${b}</li>`).join('')}</ol>`;
 const critGoal = w => mission(w).criteres?.length ? `<div class="box"><b>C’est réussi si…</b><ul>${mission(w).criteres.map(x => `<li>${x}</li>`).join('')}</ul></div>` : '';
-const selfCheck = w => mission(w).criteres?.length && !mission(w).tenir ? `<div class="noshow" style="margin-bottom:18px"><h2>Vérifie ton travail</h2>${mission(w).criteres.map((x, i) => `<label class="checkline"><input type="checkbox" data-auto="${i}" ${w.auto[i] ? 'checked' : ''}><span>${x}</span></label>`).join('')}</div>` : '';
+const selfCheck = w => mission(w).criteres?.length && !mission(w).tenir ? `<div class="noshow" style="margin-bottom:18px"><h2>Vérifie ton travail</h2><p class="soft">Coche seulement ce que tu as réellement atteint.</p>${mission(w).criteres.map((x, i) => `<label class="checkline"><input type="checkbox" data-auto="${i}" ${w.auto[i] ? 'checked' : ''}><span>${x}</span></label>`).join('')}</div>` : '';
 const CRIT = ['En cours', 'Atteint'];
 const validate = w => mission(w).criteres?.length ? `<section class="noshow"><h2>Critères de réussite</h2><p class="soft" style="margin:4px 0 12px">Facultatif, pour garder une évaluation précise.</p>${mission(w).criteres.map((x, i) => `<div class="crit"><div>${x}<br><span class="soft">${mission(w).tenir ? '' : w.auto[i] ? 'L’élève pense l’avoir atteint' : 'L’élève ne l’a pas coché'}</span></div><div class="row">${CRIT.map((t, k) => `<button data-crit="${i},${k}" aria-pressed="${w.crit[i] === k}">${t}</button>`).join('')}</div></div>`).join('')}</section>` : '';
 const learned = w => selfCheck(w) + `<div class="noshow" style="max-width:760px;margin-bottom:22px">${area('appris', 'Ce que j’ai appris, et qui me servira quand je pratiquerai', ({ escalade: 'Ex. : je chercherai les repos avant de partir', acro: 'Ex. : je soignerai les liaisons entre les pyramides', badminton: 'Ex. : je regarderai où l’adversaire laisse de la place', pickleball: 'Ex. : je laisserai la balle rebondir dans la cuisine', ultimate: 'Ex. : je me démarquerai juste après ma passe' })[terrain(w)], w.appris, 2)}</div>`;
@@ -454,7 +503,7 @@ function rowsUI(w) {
   ${v.etats ? `<div class="row states" role="group" aria-label="État">${v.etats.map((t, k) => `<button data-rs="${i},${k}" class="s${k}" aria-pressed="${x.s === k}">${t}</button>`).join('')}</div>` : ''}<input type="text" id="rt${i}" data-r="${i},t" maxlength="200" aria-label="${v.note}" placeholder="${esc(v.note + '. ' + v.ex)}" value="${esc(x.t)}"></div>`).join('')}
   <div class="row" style="margin-top:12px"><button data-radd ${w.rows.length < 14 ? '' : 'disabled'}>Ajouter : ${v.nom.toLowerCase()}</button></div>${people.length ? `<details style="margin-top:12px"><summary><b>Choisir dans la classe</b></summary><div class="row" style="margin-top:10px">${people.map(s => `<button data-rname="${esc(s.name)}">${esc(s.name)}</button>`).join('')}</div></details>` : ''}`;
 }
-const used = w => { const v = mission(w).suivi; return w.rows.filter(x => v.etats ? x.s >= 0 && (v.anonyme || x.n.trim()) : x.n.trim() && x.t.trim()); };
+const used = w => { const v = mission(w).suivi; return w.rows.filter(x => v.etats ? x.s >= 0 && (v.anonyme || x.n.trim()) && (!mission(w).tenir || !!x.t.trim()) : x.n.trim() && x.t.trim()); };
 function readRows(w) {
   const v = mission(w).suivi, ok = used(w), n = k => ok.filter(x => x.s === k);
   if (ok.length < v.min) return `${ok.length} sur ${v.min} au minimum. Continue ta tournée.`;
@@ -493,6 +542,7 @@ function work() {
   const m = mission(w); if (!w.t0 && !w.opts.length) { w.t0 = Date.now(); save(); }
   if (w.opts.length) return choose(w);
   if (w.done && !solo) return view.handed ? handed(w) : finished(w);
+  if (!w.done && needsApproval(w) && !w.approved && w.step > 0) { w.step = 0; save(); }
   if (m.tenir) { if (m.tenir === 'poule' && w.jeu.eq.length < 3) w.step = 0; return workRole(w); }
   if (live(w)) return workLive(w);
   hero(m.titre, w.step ? m.cadeau : 'Tâche de ' + w.name + ', ' + m.role.toLowerCase() + '. ' + m.cadeau, m.act, true);
@@ -503,12 +553,12 @@ function work() {
   if (w.step === 1) {
     const people = classe ? classe.students.filter(s => s.active && s.id !== w.sid) : [];
     html = `<div class="duo"><div class="brief"><h2>${M.t1 || 'À appliquer avec la classe'}</h2><p style="margin-top:12px">${m.essai}</p>${tips(w)}${safe}</div><div>
-    ${m.pari ? bets(w) + m.live.map(c => area('f.' + c[0], c[1], c[2], w.f[c[0]], 1)).join('') : ''}${m.verif || w.valid ? `<label class="checkline box safe"><input type="checkbox" data-chk="accord" ${w.accord ? 'checked' : ''}><span>${w.valid ? 'J’ai montré mon travail au professeur. Il est d’accord pour l’appliquer.' : m.accord || 'J’ai vérifié : c’est sans danger et je ne change aucune règle de sécurité. Si j’ai un doute, je ne le fais pas appliquer.'}</span></label>` : ''}
+    ${m.pari ? bets(w) + m.live.map(c => area('f.' + c[0], c[1], c[2], w.f[c[0]], 1)).join('') : ''}${m.verif ? `<label class="checkline box safe"><input type="checkbox" data-chk="accord" ${w.accord ? 'checked' : ''}><span>${m.accord || 'J’ai vérifié : c’est sans danger et je ne change aucune règle de sécurité. Si j’ai un doute, je ne le fais pas appliquer.'}</span></label>` : ''}
     <span class="t">${M.qui || 'Avec qui l’as-tu appliqué ?'}</span>${people.length ? `<div class="row">${people.map(s => `<button data-who="${esc(s.name)}" aria-pressed="${w.who.includes(s.name)}">${esc(s.name)}</button>`).join('')}</div>` : `<input type="text" id="who" data-who-text maxlength="200" aria-label="Prénoms de ceux qui ont essayé" placeholder="Ex. : Tom, Zoé" value="${esc(w.who.join(', '))}">`}
-    ${area('plus', ...(M.plus || ['Ce qui a bien marché', 'Ex. : ils ont compris tout de suite']), w.plus)}${m.pari ? '' : area('moins', ...(M.moins || ['Ce qui a posé problème', 'Ex. : la cible était trop petite']), w.moins)}
-    ${m.pari ? '' : `<label class="checkline" style="margin-top:12px"><input type="checkbox" data-chk="noTry" ${w.noTry ? 'checked' : ''}><span>Pas d’application possible aujourd’hui</span></label>`}</div></div>${next('Étape suivante')}`;
+    ${area('plus', ...(w.mid === 'esc-avantapres' ? ['Ce qui a changé au deuxième passage', 'Ex. : il a davantage poussé sur les jambes, ou aucun changement observé'] : M.plus || ['Ce qui a bien marché', 'Ex. : ils ont compris tout de suite']), w.plus)}${m.pari ? '' : area('moins', ...(M.moins || ['Ce qui a posé problème', 'Ex. : la cible était trop petite']), w.moins)}
+    ${m.pari ? '' : `<label class="checkline" style="margin-top:12px"><input type="checkbox" data-chk="noTry" ${w.noTry ? 'checked' : ''}><span>Pas d’application possible aujourd’hui</span></label><div id="noTryWhy" ${w.noTry ? '' : 'hidden'}>${area('noTryReason', 'Pourquoi n’as-tu pas pu appliquer ton travail ?', 'Ex. : le groupe est passé à un autre atelier', w.noTryReason, 2)}</div>`}</div></div>${next('Étape suivante')}`;
   }
-  if (w.step === 2) html = `<div class="duo"><div class="brief"><h2>${M.t2 || 'Change une seule chose'}</h2><p style="margin:12px 0">${M.p2 || 'Appuie-toi sur ce que l’application a montré.'}</p>${w.moins.trim() && !m.secret ? `<p class="box gift"><b>Le problème repéré</b><br>${esc(w.moins)}</p>` : ''}${area('change', ...(M.change || ['Ce que je change, et pourquoi', 'Ex. : j’agrandis la cible pour que ce soit plus facile']), w.change, 3)}</div><div>${m.pari ? bets(w) : toolsUI(w)}</div></div>${next('Étape suivante')}`;
+  if (w.step === 2) html = `<div class="duo"><div class="brief"><h2>${M.t2 || 'Change une seule chose'}</h2><p style="margin:12px 0">${w.noTry ? 'Prépare ce que tu feras vérifier la prochaine fois. Tu peux conserver ton idée si tu expliques pourquoi.' : M.p2 || 'Appuie-toi sur ce que l’application a montré.'}</p>${w.moins.trim() && !m.secret ? `<p class="box gift"><b>Le problème repéré</b><br>${esc(w.moins)}</p>` : ''}${area('change', ...(M.change || ['Ce que je change, et pourquoi', 'Ex. : j’agrandis la cible pour que ce soit plus facile']), w.change, 3)}</div><div>${m.pari ? bets(w) : toolsUI(w)}</div></div>${next('Étape suivante')}`;
   if (w.step === 3) html = `${fiche(w)}<div class="noshow" style="margin-top:30px">${learned(w)}</div>
     <details class="box noshow"><summary><b>Changer le titre de ma fiche</b></summary>${area('titre', 'Le titre de ta fiche', m.titre, title(w) === m.titre ? w.titre : title(w), 1)}</details>
     <details class="box noshow"><summary><b>Si je présente mon travail à la classe</b></summary><p class="soft" style="margin:6px 0 10px">Une minute suffit. Ces trois phrases peuvent t’aider.</p><ol class="cues">${cues(w)}</ol>${w.adapt.includes('discret') ? tips({ ...w, adapt: ['discret'] }) : ''}<button data-show>Montrer ma fiche en grand</button></details>
@@ -552,12 +602,13 @@ function trace(w, card) {
   if (card && m.tenir) return bits.join('');
   const all = [...(m.champs || []), ...(m.live || [])]; if (all.length) bits.push(all.filter(c => w.f[c[0]].trim()).length + (all.filter(c => w.f[c[0]].trim()).length > 1 ? ' réponses sur ' : ' réponse sur ') + all.length);
   if (w.items.length) bits.push(w.items.length + ' éléments sur le schéma'); if (w.hits.length) bits.push(w.hits.length + ' coups relevés'); if (live(w)) bits.push(used(w).length + ' observations'); if (m.tenir) bits.push(roleSum(w));
-  bits.push(w.noTry ? 'pas appliqué avec la classe' : w.who.length ? 'appliqué avec ' + w.who.length + ' camarade' + (w.who.length > 1 ? 's' : '') : ''); return bits.filter(Boolean).join(' · ');
+  if (needsApproval(w)) bits.push(w.approved && w.approvalProof ? 'accord préalable enregistré' : 'accord préalable non vérifié');
+  bits.push(w.noTry ? 'pas appliqué avec la classe' + (w.noTryReason ? ' : ' + w.noTryReason : '') : w.who.length ? 'appliqué avec ' + w.who.length + ' camarade' + (w.who.length > 1 ? 's' : '') : ''); return bits.filter(Boolean).join(' · ');
 }
-const control = w => `<section class="control noshow"><h2>Contrôle</h2><p class="soft">${trace(w)}</p><p class="big">« ${esc(w.appris.trim() || 'Rien d’écrit')} »</p><p class="soft">Ce qu’il dit avoir appris</p>${w.question.trim() ? `<p class="box gift"><b>Sa question</b><br>${esc(w.question)}</p>` : ''}<div class="row"><button class="${w.verdict ? '' : 'go'}" data-verdict="ok" aria-pressed="${w.verdict === 'ok'}">${others(w).length && !w.verdict ? 'Valider et passer au suivant' : 'Valider le travail'}</button><button data-verdict="todo" aria-pressed="${w.verdict === 'todo'}">À compléter</button><button data-scan>Scanner l’élève suivant</button></div></section>`;
+const control = w => `<section class="control noshow"><h2>Contrôle</h2><p class="soft">${trace(w)}</p><p class="big">« ${esc(w.appris.trim() || 'Rien d’écrit')} »</p><p class="soft">Ce qu’il dit avoir appris</p>${w.question.trim() ? `<p class="box gift"><b>Sa question</b><br>${esc(w.question)}</p>` : ''}<div class="row"><button class="${w.verdict ? '' : 'go'}" data-verdict="ok" aria-pressed="${w.verdict === 'ok'}">${others(w).length && !w.verdict ? 'Valider et passer au suivant' : 'Valider le travail'}</button><button data-verdict="todo" aria-pressed="${w.verdict === 'todo'}">À compléter</button>${w.verdict === 'todo' ? `<button data-correction-qr="${w.id}">QR de correction</button>` : ''}<button data-scan>Scanner l’élève suivant</button></div></section>`;
 function finished(w) {
   hero(w.name + ' a terminé', 'Lis l’essentiel et décide. Le détail est en dessous, si tu en as besoin.', mission(w).act === 'reporter' ? 'reporter' : terrain(w), true);
-  main.innerHTML = `${control(w)}${fiche(w)}${validate(w)}<section class="noshow"><h2>Ta réponse</h2><p class="soft" style="margin:4px 0 12px">Facultatif. Elle s’ajoute à sa fiche.</p>${answer(w)}</section>
+  main.innerHTML = `${control(w)}${w.correction ? `<p class="box gift noshow"><b>Correction demandée :</b> ${esc(w.correction)}</p>` : ''}${fiche(w)}${validate(w)}<section class="noshow"><h2>Ta réponse</h2><p class="soft" style="margin:4px 0 12px">Facultatif. Elle s’ajoute à sa fiche.</p>${answer(w)}</section>
   ${classe && student(w) ? `<p class="box gift" id="sent">${sendable(w) ? 'Le bilan part dans la fiche de l’élève, dans ton carnet.' : 'Le travail est gardé avec la classe dans ton carnet. Le carnet n’accepte pas encore de bilan dans la fiche d’un élève dispensé.'}</p>` : ''}</section>
   <div class="row end noshow"><button data-home>Retour à la liste</button><div class="row"><button data-del>Supprimer</button><button data-reopen>Reprendre le travail</button><button data-print>Imprimer / PDF</button><button class="go" data-show>Montrer en grand</button></div></div>`;
 }
@@ -565,7 +616,7 @@ function report(w) {
   if (!inCarnet || !w.done || !sendable(w)) return;
   const m = mission(w), n = w.noTry ? 0 : w.who.length;
   Carnet.result(w.sid, title(w) === m.titre ? m.titre : `${m.titre} : ${title(w)}`, { badges: [w.verdict === 'ok' ? 'Travail validé' : w.verdict === 'todo' ? 'À compléter' : 'À contrôler', m.role, ...(w.suite ? [w.suite === SUITES[3] ? 'Réponse donnée' : w.suite] : []), ...(n ? [`Appliqué avec ${n} camarade${n > 1 ? 's' : ''}`] : []), ...w.forts],
-    details: [{ group: 'Tâche', label: 'Activité', value: ACTIVITES[terrain(w)].nom }, ...(w.commande ? [{ group: 'Tâche', label: 'Demande', value: w.commande }] : []), ...(m.tenir ? [{ group: 'Tâche', label: 'Rôle tenu', value: roleSum(w) }, ...roleLines(w)] : []), ...(live(w) ? [{ group: 'Tâche', label: 'Constat', value: `${used(w).length} relevés` }] : []), ...(m.tenir ? [] : m.champs || []).filter(c => w.f[c[0]].trim()).map(c => ({ group: 'Création', label: c[1].slice(0, 80), value: w.f[c[0]].slice(0, 280) })), ...w.cards.filter(c => c.t.trim()).map((c, i) => ({ group: 'Création', label: m.cartes.nom + ' ' + (i + 1), value: (c.t + (c.d ? ' : ' + c.d : '')).slice(0, 280) })), ...(w.change.trim() ? [{ group: 'Démarche', label: m.tenir ? 'Bilan' : live(w) ? 'Proposition' : 'Amélioration', value: w.change.slice(0, 280) }] : []), ...(m.criteres || []).flatMap((x, i) => w.crit[i] >= 0 ? [{ group: 'Critères', label: x.slice(0, 80), value: CRIT[w.crit[i]] }] : []), ...(trace(w, true) ? [{ group: 'Travail', label: m.tenir ? 'Durée' : 'Trace', value: trace(w, true).slice(0, 280) }] : []), ...(w.question.trim() ? [{ group: 'Travail', label: 'Question de l’élève', value: w.question.slice(0, 280) }] : []), ...(m.apprend ? [{ group: 'Apprentissage', label: 'Objectif', value: m.apprend }] : []), ...(w.appris.trim() ? [{ group: 'Apprentissage', label: 'Ce que l’élève a appris', value: w.appris.slice(0, 280) }] : []), ...(w.suiteMot.trim() ? [{ group: 'Professeur', label: 'Réponse', value: w.suiteMot }] : []), ...(w.mot.trim() ? [{ group: 'Professeur', label: 'Avis', value: w.mot }] : [])] });
+    details: [{ group: 'Tâche', label: 'Activité', value: ACTIVITES[terrain(w)].nom }, ...(w.commande ? [{ group: 'Tâche', label: 'Demande', value: w.commande }] : []), ...(m.tenir ? [{ group: 'Tâche', label: 'Rôle tenu', value: roleSum(w) }, ...roleLines(w)] : []), ...(live(w) ? [{ group: 'Tâche', label: 'Constat', value: `${used(w).length} relevés` }] : []), ...(m.tenir ? [] : m.champs || []).filter(c => w.f[c[0]].trim()).map(c => ({ group: 'Création', label: c[1].slice(0, 80), value: w.f[c[0]].slice(0, 280) })), ...w.cards.filter(c => c.t.trim()).map((c, i) => ({ group: 'Création', label: m.cartes.nom + ' ' + (i + 1), value: (c.t + (c.d ? ' : ' + c.d : '')).slice(0, 280) })), ...(w.change.trim() ? [{ group: 'Démarche', label: m.tenir ? 'Bilan' : live(w) ? 'Proposition' : 'Amélioration', value: w.change.slice(0, 280) }] : []), ...(m.criteres || []).flatMap((x, i) => w.crit[i] >= 0 ? [{ group: 'Critères', label: x.slice(0, 80), value: CRIT[w.crit[i]] }] : []), ...(trace(w, true) ? [{ group: 'Travail', label: m.tenir ? 'Durée' : 'Trace', value: trace(w, true).slice(0, 280) }] : []), ...(w.question.trim() ? [{ group: 'Travail', label: 'Question de l’élève', value: w.question.slice(0, 280) }] : []), ...(m.apprend ? [{ group: 'Apprentissage', label: 'Objectif', value: m.apprend }] : []), ...(w.appris.trim() ? [{ group: 'Apprentissage', label: 'Ce que l’élève a appris', value: w.appris.slice(0, 280) }] : []), ...(w.correction.trim() ? [{ group: 'Professeur', label: 'Demande de correction', value: w.correction.slice(0, 280) }] : []), ...(w.suiteMot.trim() ? [{ group: 'Professeur', label: 'Réponse', value: w.suiteMot }] : []), ...(w.mot.trim() ? [{ group: 'Professeur', label: 'Avis', value: w.mot }] : [])] });
 }
 
 /* ---------- Passage sur un autre iPad ---------- */
@@ -574,7 +625,8 @@ const b64raw = u => { let t = ''; for (const c of u) t += String.fromCharCode(c)
 const unb64raw = s => Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt());
 const unb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt()));
 async function link(w) {
-  const base = new URL('eleve.html', location.href.split(/[?#]/)[0]).href, data = [w.id, w.mid, w.name, w.cls, w.date, w.adapt, w.sport, w.commande, w.rdv, w.opts, live(w) ? w.rows.map(x => x.n) : [], w.def || null, w.valid];
+  if (canNeedApproval(w)) await ensureApproval(w);
+  const base = new URL('eleve.html', location.href.split(/[?#]/)[0]).href, data = [w.id, w.mid, w.name, w.cls, w.date, w.adapt, w.sport, w.commande, w.rdv, w.opts, live(w) ? w.rows.map(x => x.n) : [], w.def || null, w.valid, w.approvalHash || ''];
   if (!w.def) return base + '#m=' + b64(JSON.stringify(data));
   return base + '#z=' + b64raw(await squeeze(new TextEncoder().encode(JSON.stringify(data)), CompressionStream));
 }
@@ -584,14 +636,37 @@ const recap = w => `<p class="box press" id="recap"><b>${ACTIVITES[terrain(w)].n
 async function qr(w) {
   const here = `<button data-open="${w.id}">Utiliser cet iPad</button>`;
   try { lastLink = await link(w); } catch { return modal(`<h2 id="dlgT">La tâche de ${esc(w.name)}</h2>${recap(w)}<p style="margin:10px 0 18px">Cet iPad est trop ancien pour partager par QR code une tâche écrite par toi.</p><div class="row">${here}<button data-close>Plus tard</button></div>`); }
-  modal(`<h2 id="dlgT">${esc(w.name)} scanne sa tâche</h2>${recap(w)}<p style="margin-top:8px">Avec l’appareil photo de son iPad. Sa page s’ouvre, et il n’a pas accès à la tienne.</p><canvas id="qrc" aria-label="QR code de la tâche"></canvas><p class="soft">Tu peux ensuite lancer une autre application pour la classe. À la fin, il touche « Rendre au professeur » : rouvre EPS Autrement et scanne son écran.</p><div class="row end"><div class="row">${here}<button data-change="${w.id}">Changer</button><button data-copy="${w.id}">Copier le lien</button></div><button class="go" data-close>Fermer</button></div>`);
+  modal(`<h2 id="dlgT">${esc(w.name)} scanne sa tâche</h2>${recap(w)}<p style="margin-top:8px">Avec l’appareil photo de son iPad. Sa page s’ouvre, et il n’a pas accès à la tienne.</p><canvas id="qrc" aria-label="QR code de la tâche"></canvas><p class="soft">Tu peux ensuite lancer une autre application pour la classe. À la fin, il touche « Rendre au professeur » : rouvre EPS Autrement et scanne son écran.</p><div class="row end"><div class="row">${here}<button data-change="${w.id}">Changer</button><button data-copy="${w.id}">Copier le lien</button>${canNeedApproval(w) ? `<button data-approval-show="${w.id}">Code professeur</button>` : ''}</div><button class="go" data-close>Fermer</button></div>`);
   try { cycleQR($('#qrc'), lastLink); } catch { $('#qrc').replaceWith('QR code indisponible. Copie le lien.'); }
+}
+function correctionDialog(w) {
+  if (ELEVE || !w) return;
+  modal(`<h2 id="dlgT">À compléter · ${esc(w.name)}</h2><label class="t" for="correctionText">Que doit-il compléter ? (sans information médicale)</label><textarea id="correctionText" rows="3" maxlength="320" placeholder="Ex. : précise ton conseil et observe le deuxième passage.">${esc(w.correction || '')}</textarea><div class="row end"><button data-close>Annuler</button><button class="go" data-correction-confirm="${w.id}">Créer le QR de correction</button></div>`);
+}
+function correctionQR(w, message) {
+  if (ELEVE || !w) return;
+  const note = message.trim().slice(0, 320); if (!note) return toast('Précise ce que l’élève doit compléter.');
+  if (w.verdict !== 'todo' || note !== w.correction || !w.correctionRev) w.correctionRev = Date.now();
+  w.correction = note; w.verdict = 'todo'; report(w); save();
+  const url = new URL('eleve.html', location.href.split(/[?#]/)[0]).href + '#c=' + b64(JSON.stringify([w.id, w.correctionRev, note]));
+  lastLink = url;
+  modal(`<h2 id="dlgT">Correction pour ${esc(w.name)}</h2><p class="box press">${esc(note)}</p><p>L’élève scanne ce code sur l’iPad qui contient son travail : il est rouvert avec ta demande. Il conserve ses réponses. À faire avant l’effacement automatique du lendemain.</p><canvas id="qrc" aria-label="QR code de correction"></canvas><div class="row end"><button data-copy>Copier le lien</button><button data-correction-here="${w.id}">Corriger sur cet iPad</button><button class="go" data-correction-close>Fermer</button></div>`);
+  try { cycleQR($('#qrc'), url); } catch { $('#qrc').replaceWith('QR code indisponible. Copie le lien.'); }
+}
+function openCorrection() {
+  try {
+    const [id, rev, note] = JSON.parse(unb64(location.hash.slice(3))), w = S.works.find(x => x.id === id);
+    if (!ELEVE || !w || !Number.isSafeInteger(rev) || typeof note !== 'string' || !note.trim()) throw Error('Travail introuvable sur cet iPad.');
+    if (rev < w.correctionRev) throw Error('Cette correction est ancienne.');
+    if (rev > w.correctionRev) { w.correction = note.slice(0, 320); w.correctionRev = rev; w.done = false; w.verdict = ''; w.step = mission(w).pari ? 1 : 0; w.t1 = 0; }
+    history.replaceState(null, '', location.pathname); solo = w.id; view = { page: 'work', id: w.id }; save(); return true;
+  } catch (e) { net('Impossible d’ouvrir cette correction. Scanne-la sur l’iPad qui contient le travail original.', true); return false; }
 }
 /* Retour par QR code : le travail est compressé puis découpé en plusieurs codes qui défilent. */
 const squeeze = async (bytes, S) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new S('deflate-raw'))).arrayBuffer());
 const ONE = 520;
 async function pack(w) {
-  const { photo, sid, forts, mot, ...rest } = w, small = { ...rest, items: photo ? w.items.map(i => ({ ...i, y: Math.round(i.y * 350 / photo.h), ...(i.y2 !== undefined ? { y2: Math.round(i.y2 * 350 / photo.h) } : {}) })) : w.items, hasPhoto: !!photo };
+  const { photo, sid, forts, mot, approvalCode, approvalHash, ...rest } = w, small = { ...rest, items: photo ? w.items.map(i => ({ ...i, y: Math.round(i.y * 350 / photo.h), ...(i.y2 !== undefined ? { y2: Math.round(i.y2 * 350 / photo.h) } : {}) })) : w.items, hasPhoto: !!photo };
   // Les cases vides ne sont pas envoyées : le travail tient le plus souvent dans un seul code fixe.
   const empty = v => v === '' || v === false || v === null || v === 0 || Array.isArray(v) && !v.length;
   for (const k of Object.keys(small)) if (empty(small[k])) delete small[k];
@@ -632,7 +707,7 @@ async function scan() {
       const V = v.videoWidth, Hh = v.videoHeight, [zone, wide] = [[1, 1280], [.7, 1100], [1, 800], [.7, 1500]][turn++ % 4], sw = V * zone, sh = Hh * zone;
       c.width = Math.round(Math.min(wide, V * 1.5)); c.height = Math.round(c.width * sh / sw); x.drawImage(v, (V - sw) / 2, (Hh - sh) / 2, sw, sh, 0, 0, c.width, c.height);
       const code = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'dontInvert' });
-      if (ELEVE) { if (!code?.data) continue; const t = /#[mz]=[A-Za-z0-9_-]+$/.exec(code.data); if (t) { dlg.close(); history.replaceState(null, '', location.pathname + t[0]); if (await openLink()) { draw(); scrollTo(0, 0); } return; } say('Ce QR code n’est pas une tâche. Demande le bon code à ton professeur.'); continue; }
+      if (ELEVE) { if (!code?.data) continue; const t = /#[mzc]=[A-Za-z0-9_-]+$/.exec(code.data); if (t) { dlg.close(); history.replaceState(null, '', location.pathname + t[0]); if (await openLink()) { draw(); scrollTo(0, 0); } return; } say('Ce QR code n’est pas une tâche. Demande le bon code à ton professeur.'); continue; }
       const m = code && /^EA1\|([a-f0-9]{16})\|(\d{1,2})\|(\d{1,2})\|([A-Za-z0-9_-]{1,900})$/.exec(code.data);
       if (!m) { if (code?.data) say('Ce QR code n’est pas un travail rendu. L’élève doit toucher « Rendre au professeur ».'); continue; }
       const n = +m[3], old = seen.get(m[1]);
@@ -653,10 +728,12 @@ async function sendFile(label, data, done) {
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   toast('Fichier téléchargé.');
 }
-function giveBack(w) { w.done = true; save(); return sendFile('EPS-Autrement ' + w.name + ' ' + frDate(w.date).replaceAll('/', '-'), { format: FORMAT, work: w }, 'Vérifie que ton professeur l’a bien reçu.'); }
+function giveBack(w) { w.done = true; save(); const { approvalCode, approvalHash, ...work } = w; return sendFile('EPS-Autrement ' + w.name + ' ' + frDate(w.date).replaceAll('/', '-'), { format: FORMAT, work }, 'Vérifie que ton professeur l’a bien reçu.'); }
 function accept(raw, lostPhoto, chain) {
   const w = clean(raw); if (!w) throw Error('invalide');
   const old = S.works.find(x => x.id === w.id), same = old?.done && old.t1 === w.t1;
+  if (old?.verdict === 'todo' && w.correctionRev < old.correctionRev) { toast('Ancien travail : l’élève doit scanner le QR de correction.'); return old; }
+  if (old) { w.approvalCode = old.approvalCode; w.approvalHash = old.approvalHash; w.valid = old.valid; w.approved = !!(old.approvalCode && old.approvalCode === w.approvalProof); w.correction = old.correction || w.correction; w.correctionRev = Math.max(old.correctionRev, w.correctionRev); } else { w.approvalCode = ''; w.approved = false; }
   if (same && chain) return old;
   if (old?.done && !same && old.verdict === 'ok' && !confirm('Tu as déjà validé ce travail de ' + old.name + '. Le remplacer par la nouvelle version ?')) return chain ? old : null;
   if (old) Object.assign(w, { sid: old.sid, name: old.name, cls: old.cls, forts: old.forts, mot: old.mot, crit: old.crit, verdict: same ? old.verdict : '', suite: w.suite || old.suite, suiteMot: w.suiteMot || old.suiteMot });
@@ -690,7 +767,7 @@ async function takePhoto(file) {
 }
 
 /* ---------- Navigation et actions ---------- */
-function draw() { if (ELEVE && !(view.page === 'work' && cur())) { solo = null; view = { page: 'eleve' }; return eleve(); } document.body.classList.toggle('show', showing); view.page === 'work' && cur() ? work() : view.page === 'assign' ? assign() : view.page === 'order' ? order() : view.page === 'lib' ? lib() : view.page === 'edit' ? edit() : (view = { page: 'prof' }, prof()); if (showing) main.insertAdjacentHTML('beforeend', '<div class="row end"><span></span><button class="go" data-hide>Fermer la présentation</button></div>'); }
+function draw() { if (ELEVE && !(view.page === 'work' && cur())) { solo = null; view = { page: 'eleve' }; return eleve(); } document.body.classList.toggle('show', showing); view.page === 'work' && cur() ? work() : view.page === 'assign' ? assign() : view.page === 'order' ? order() : view.page === 'lib' ? lib() : view.page === 'edit' ? edit() : (view = { page: 'prof' }, prof()); if (view.page === 'work' && cur() && !showing) { const w = cur(); if ((!w.done || solo) && !w.opts.length) { if (w.correction) main.insertAdjacentHTML('afterbegin', `<p class="box press noshow"><b>À compléter — demande du professeur :</b> ${esc(w.correction)}</p>`); if (w.step === 0 && !w.done) main.querySelector('.end')?.insertAdjacentHTML('beforebegin', approvalPanel(w)); if (ELEVE && w.step === 3) main.querySelector('.end')?.insertAdjacentHTML('beforebegin', '<div class="row noshow"><button data-home>Mes tâches / Scanner une correction</button></div>'); } } if (showing) main.insertAdjacentHTML('beforeend', '<div class="row end"><span></span><button class="go" data-hide>Fermer la présentation</button></div>'); }
 function go(v) { if (v.page === 'assign' && S.fam === 'reporter') S.fam = 'observer'; if (v.page === 'edit') v.first = JSON.stringify(v.draft); $('#toast').hidden = true; view = v; sel = -1; undo = []; showing = false; if (ELEVE) { solo = v.page === 'work' ? v.id : null; if (!solo && location.hash) history.replaceState(null, '', location.pathname); } draw(); scrollTo(0, 0); }
 function setStep(w, i) { $('#toast').hidden = true; w.step = i; sel = -1; undo = []; save(); draw(); scrollTo(0, 0); }
 /* Le message reste affiché au-dessus du bouton, et la première case vide est mise en évidence. */
@@ -699,17 +776,25 @@ function missing(t) {
   const e = [...main.querySelectorAll('.duo input[type=text], .duo textarea')].find(x => !x.value.trim() && x.offsetParent && x.id !== 'question' && !('n' in x.dataset)); if (e && !/dessin|observation|conseil|match|score|coup/i.test(t)) { e.classList.add('empty'); e.scrollIntoView({ block: 'center' }); e.focus({ preventScroll: true }); }
 }
 function advance(w, to) {
-  if (mission(w).tenir) { const why = to > 0 && roleReady(w, to); if (why) { if (w.step !== why[1]) setStep(w, why[1]); toast(why[0]); } return !why; }
+  const m = mission(w);
+  if (to > 0 && !w.done && needsApproval(w) && !w.approved) { if (w.step !== 0) setStep(w, 0); toast('Obtiens le code du professeur avant de commencer.'); return false; }
+  if (m.tenir) {
+    const why = to > 0 && roleReady(w, to); if (why) { if (w.step !== why[1]) setStep(w, why[1]); toast(why[0]); return false; }
+    if (m.tenir === 'poule' && to > 1 && incompletePoule(w.jeu) && !w.jeu.partial) { if (!confirm(`Il reste ${totalMatches(w.jeu) - played(w.jeu)} match(s) sans résultat. Interrompre le tournoi et garder un classement provisoire ?`)) { toast('Le tournoi reste en cours.'); return false; } w.jeu.partial = true; save(); }
+    return true;
+  }
   if (live(w)) {
     const why = to > 0 && !filled(w) ? [MISSING(w), 0] : to > 1 && used(w).length < mission(w).suivi.min ? ['Il te manque des observations : ' + used(w).length + ' sur ' + mission(w).suivi.min + '.', 1] : to > 2 && !w.change.trim() ? ['Propose quelque chose : c’est ta tâche.', 2] : null;
     if (why) { if (w.step !== why[1]) setStep(w, why[1]); toast(why[0]); }
     return !why;
   }
   if (to > 0 && !filled(w)) { if (w.step !== 0) setStep(w, 0); toast(MISSING(w)); return false; }
-  if (to > 1 && (!w.noTry || mission(w).pari)) {
-    const why = mission(w).pari && [1, 2, 3].some(i => !w.f['r' + i].trim()) ? 'Note la réalité pour tes trois hypothèses.' : (mission(w).verif || w.valid) && !w.accord ? (w.valid ? 'Montre d’abord ton travail au professeur.' : 'Fais d’abord la vérification, puis coche la case.') : !w.who.length ? 'Indique avec qui, ou coche « Pas d’application possible ».' : !(w.plus.trim() || w.moins.trim()) ? 'Note ce que l’essai t’a appris.' : '';
+  if (to > 1 && w.noTry && !m.pari && !w.noTryReason.trim()) { if (w.step !== 1) setStep(w, 1); toast('Explique pourquoi l’application n’était pas possible.'); return false; }
+  if (to > 1 && (!w.noTry || m.pari)) {
+    const why = mission(w).pari && [1, 2, 3].some(i => !w.f['r' + i].trim()) ? 'Note la réalité pour tes trois hypothèses.' : m.verif && !w.accord ? 'Fais d’abord la vérification, puis coche la case.' : !w.who.length ? 'Indique avec qui, ou coche « Pas d’application possible ».' : w.mid === 'esc-avantapres' && !w.plus.trim() ? 'Note le changement observé lors du deuxième passage, même si rien n’a changé.' : !(w.plus.trim() || w.moins.trim()) ? 'Note ce que l’essai t’a appris.' : '';
     if (why) { if (w.step !== 1) setStep(w, 1); toast(why); return false; }
   }
+  if (to > 2 && !w.change.trim()) { if (w.step !== 2) setStep(w, 2); toast('Écris ce que tu ajustes, ou ce que tu gardes et pourquoi.'); return false; }
   return true;
 }
 function blank(mid, sport, def) {
@@ -729,6 +814,12 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset, w = cur();
   const has = k => k in d;
   if (has('close')) return dlg.close();
+  if (has('approvalShow')) return showApproval(S.works.find(x => x.id === d.approvalShow));
+  if (has('approvalCheck') && w) return checkApproval(w);
+  if (has('correctionQr')) return correctionDialog(S.works.find(x => x.id === d.correctionQr));
+  if (has('correctionConfirm')) return correctionQR(S.works.find(x => x.id === d.correctionConfirm), $('#correctionText').value);
+  if (has('correctionClose')) { dlg.close(); return go({ page: 'prof' }); }
+  if (has('correctionHere') && !ELEVE) { const x = S.works.find(y => y.id === d.correctionHere); if (!x) return; x.done = false; x.verdict = ''; x.step = mission(x).pari ? 1 : 0; x.t1 = 0; save(); dlg.close(); return go({ page: 'work', id: x.id }); }
   if (has('qr')) return qr(S.works.find(x => x.id === d.qr));
   if (has('copy')) return navigator.clipboard.writeText(lastLink).then(() => { b.textContent = 'Lien copié ✓'; }, () => { b.textContent = 'Copie refusée'; });
   if (has('open')) { if (dlg.open) dlg.close(); return go({ page: 'work', id: d.open }); }
@@ -773,12 +864,15 @@ document.addEventListener('click', e => {
   else if (has('prev')) setStep(w, mission(w).tenir && w.step === 3 ? 1 : w.step - 1);
   else if (has('show')) { showing = true; draw(); scrollTo(0, 0); }
   else if (has('print')) window.print();
+  else if ((has('finish') || has('giveBack')) && !advance(w, 3)) return;
+  else if ((has('finish') || has('giveBack')) && mission(w).tenir && !w.change.trim()) { toast('Réponds aussi à la première question du bilan.'); $('#change')?.focus(); return; }
   else if ((has('finish') || has('giveBack')) && !w.appris.trim()) { toast('Dernière étape : écris ce que tu as appris.'); $('#appris').classList.add('empty'); $('#appris').scrollIntoView({ block: 'center' }); $('#appris').focus({ preventScroll: true }); }
   else if (has('finish')) { w.done = true; w.t1 = Date.now(); w.verdict = ''; view.handed = true; report(w); save(); draw(); scrollTo(0, 0); }
   else if (has('control')) { view.handed = false; draw(); scrollTo(0, 0); }
   else if (has('resume')) { w.done = false; view.handed = false; report(w); save(); draw(); scrollTo(0, 0); }
   else if (has('giveBack')) handIn(w);
   else if (has('sendFile')) giveBack(w);
+  else if (has('verdict') && d.verdict === 'todo') return correctionDialog(w);
   else if (has('verdict')) { const nx = !w.verdict && others(w)[0]; w.verdict = d.verdict; report(w); save(); go(nx ? { page: 'work', id: nx.id } : { page: 'prof' }); toast(d.verdict === 'ok' ? 'Travail de ' + w.name + ' validé.' : w.name + ' devra compléter son travail.'); }
   else if (has('reopen')) { w.done = false; w.verdict = ''; setStep(w, mission(w).tenir ? 1 : 2); }
   else if (has('del')) { if (confirm('Supprimer définitivement ce travail de ' + w.name + ' ?')) { S.works = S.works.filter(x => x !== w); save(); go({ page: 'prof' }); } }
@@ -808,7 +902,7 @@ document.addEventListener('input', e => {
   if (!w) return;
   if (d.k) { d.k.startsWith('f.') ? w.f[d.k.slice(2)] = t.value : w[d.k] = t.value; if (d.k === 'titre') { $('#ficheT').textContent = title(w); main.querySelector('.cues').innerHTML = cues(w); } if (d.k === 'mot' || d.k === 'suiteMot') report(w); }
   else if (d.j) { const j = w.jeu, [k, i] = d.j.split('.'); if (k === 'eq') { j.eq = t.value.split('\n').map(x => x.trim().slice(0, 40)).filter(Boolean).slice(0, 10); j.rot = 0; $('#plan').textContent = planText(j); } else if (i) j[k][i] = t.value; else j[k] = t.value; }
-  else if (d.sc) { const [k, i] = d.sc.split(','), j = w.jeu; t.value = t.value.replace(/\D/g, ''); j.sc[k] ||= [null, null]; j.sc[k][i] = t.value === '' ? null : +t.value; if (j.sc[k][0] === null && j.sc[k][1] === null) delete j.sc[k]; $('#rank').innerHTML = tableUI(j); }
+  else if (d.sc) { const [k, i] = d.sc.split(','), j = w.jeu; t.value = t.value.replace(/\D/g, ''); j.sc[k] ||= [null, null]; j.sc[k][i] = t.value === '' ? null : +t.value; j.partial = false; if (j.sc[k][0] === null && j.sc[k][1] === null) delete j.sc[k]; $('#rank').innerHTML = tableUI(j); }
   else if (d.r) { const [i, k] = d.r.split(','); w.rows[i][k] = t.value; $('#radar').innerHTML = readRows(w); }
   else if (d.n) w.items[d.n].t = t.value;
   else if (d.c) { const [i, k] = d.c.split(','); w.cards[i][k] = t.value; }
@@ -820,7 +914,7 @@ document.addEventListener('change', e => {
   const t = e.target, f = t.files?.[0];
   if ('verif' in t.dataset) view.draft.verif = t.checked;
   else if (t.dataset.auto) { const w = cur(); while (w.auto.length < 3) w.auto.push(false); w.auto[+t.dataset.auto] = t.checked; save(); }
-  else if (t.dataset.chk) { cur()[t.dataset.chk] = t.checked; save(); }
+  else if (t.dataset.chk) { cur()[t.dataset.chk] = t.checked; if (t.dataset.chk === 'noTry') $('#noTryWhy').hidden = !t.checked; save(); }
   else if (t.id === 'photo' && f) { takePhoto(f); t.value = ''; } else if (t.id === 'recv' && f) { receive(f); t.value = ''; }
 });
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
@@ -867,12 +961,12 @@ main.addEventListener('pointerup', drop); main.addEventListener('pointercancel',
 
 /* ---------- Démarrage ---------- */
 async function openLink() {
-  const kind = location.hash.slice(0, 3); if (inCarnet || !['#m=', '#z='].includes(kind)) return false;
+  const kind = location.hash.slice(0, 3); if (inCarnet) return false; if (kind === '#c=') return openCorrection(); if (!['#m=', '#z='].includes(kind)) return false;
   try {
-    const [id, mid, name, cls, date, adapt, sport, commande, rdv, opts, rows, def, valid] = JSON.parse(kind === '#m=' ? unb64(location.hash.slice(3)) : new TextDecoder().decode(await squeeze(unb64raw(location.hash.slice(3)), DecompressionStream)));
+    const [id, mid, name, cls, date, adapt, sport, commande, rdv, opts, rows, def, valid, approvalHash] = JSON.parse(kind === '#m=' ? unb64(location.hash.slice(3)) : new TextDecoder().decode(await squeeze(unb64raw(location.hash.slice(3)), DecompressionStream)));
     let w = S.works.find(x => x.id === id);
-    if (w && ELEVE) w.name = str(name, 40) || w.name;
-    if (!w) { w = clean({ id, mid, name, cls, date, adapt, sport, commande, rdv, opts, valid, ...(def ? { def } : {}), ...blank(mid, sport, def ? cleanDef(def) : null), ...(rows?.length ? { rows: rows.map(n => ({ n, s: -1 })) } : {}) }); if (!w) throw 0; S.works.unshift(w); }
+    if (w && ELEVE) { w.name = str(name, 40) || w.name; if (/^[a-f0-9]{64}$/.test(approvalHash) && w.approvalHash !== approvalHash) { w.approvalHash = approvalHash; w.approved = false; w.approvalProof = ''; } w.valid = valid === true; }
+    if (!w) { w = clean({ id, mid, name, cls, date, adapt, sport, commande, rdv, opts, valid, approvalHash, ...(def ? { def } : {}), ...blank(mid, sport, def ? cleanDef(def) : null), ...(rows?.length ? { rows: rows.map(n => ({ n, s: -1 })) } : {}) }); if (!w) throw 0; S.works.unshift(w); }
     solo = w.id; view = { page: 'work', id: w.id }; save(); return true;
   } catch { net('Ce lien de tâche est incomplet. Scanne à nouveau le QR code.', true); return false; }
 }

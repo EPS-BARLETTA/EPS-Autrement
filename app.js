@@ -264,7 +264,7 @@ function workRole(w) {
   const nav = `<nav class="steps three noshow" aria-label="Étapes">${[[0, 'Préparer', '5 min'], [1, 'Tenir le rôle', 'pendant la séance'], [3, 'Rendre compte', '5 min']].map(([i, n, d], k) => `<button data-step="${i}" ${i === w.step ? 'aria-current="step"' : ''} class="${i < w.step ? 'past' : ''}"><span>${k + 1}. ${n}<small>${d}</small></span></button>`).join('')}</nav>`;
   const end = t => `<div class="row end noshow">${w.step ? '<button data-prev>Étape précédente</button>' : ELEVE ? '<button data-home>Mes tâches</button>' : solo ? '<span></span>' : '<button data-home>Retour professeur</button>'}<button class="go" data-next>${t}</button></div>`;
   let html;
-  if (w.step === 0) html = `<div class="duo"><div class="brief"><h2>Ce que tu vas faire</h2>${todo(m.brief)}${tips(w)}${safe}${more(w)}${contract(w)}</div><div>${prepUI(w)}</div></div>${end('Je suis prêt')}`;
+  if (w.step === 0) html = `<div class="duo"><div class="brief"><h2>Ce que tu vas faire</h2>${todo(m.brief)}${tips(w)}${safe}${more(w)}${contract(w)}</div><div>${prepUI(w)}</div></div>${end('Commencer')}`;
   else if (w.step === 1) html = `<div class="duo tool"><div>${m.now ? `<div class="now"><b>À faire maintenant</b><p>${m.now}</p></div>` : ''}<div data-part="jeu">${jeuUI(w)}</div></div><div class="brief">${m.tenir === 'lignes' ? `<div class="box press"><b>${m.champs[0][1]}</b><p class="cmd">${esc(w.f.objectif)}</p></div>` : ''}${rules}${safe}</div></div>${m.tenir === 'compte' ? end('J’ai terminé').replace('class="go" data-next', 'data-next') : end('J’ai terminé')}`;
   else html = `<div class="now noshow"><b>Dernière étape</b><p>Regarde ton résultat, puis réponds aux deux questions en dessous.</p></div>${fiche(w)}<div class="noshow" style="max-width:760px;margin:28px 0 20px">${area('change', '1. ' + m.reco[0], m.reco[1], w.change, 2)}</div>${learned(w).replace('Ce que j’ai appris, et', '2. Ce que j’ai appris, et')}<div class="row end noshow"><button data-prev>Étape précédente</button><div class="row"><button data-show>Montrer en grand</button>${solo ? '<button class="go" data-give-back>Rendre au professeur</button>' : '<button class="go" data-finish>Terminer</button>'}</div></div>`;
   main.innerHTML = nav + html;
@@ -425,6 +425,17 @@ const goal = w => mission(w).apprend ? `<p class="box gift"><b>Tu apprends à</b
 const PLAN = ['15 min', '15 min', '5 min', '5 min'];
 const contract = w => `<p class="auto">Tu travailles en autonomie. Ton travail est relevé et contrôlé à la fin.</p>`;
 const stuck = w => `<details class="box stuck" ${w.question ? 'open' : ''}><summary><b>Je suis bloqué</b></summary><ol><li>Relis la consigne et les exemples dans les cases.</li><li>Observe encore cinq minutes, ou demande à un camarade en pause.</li><li>Passe à la suite et écris ta question : le professeur y répondra au contrôle.</li></ol><p>En cas de danger ou si tu ne te sens pas bien, préviens le professeur tout de suite.</p>${area('question', 'Ma question pour le professeur', 'Ex. : comment savoir si le critère est assez précis ?', w.question, 2)}</details>`;
+/* Sur chaque écran, une phrase dit quoi faire maintenant. */
+const nowBox = t => `<div class="now noshow"><b>À faire maintenant</b><p>${t}</p></div>`;
+const DO = { plan: 'complète le dessin', impacts: 'touche le terrain à chaque coup', cartes: 'remplis les étapes', textes: 'remplis les cases' };
+const doing = m => (m.outils || []).map(o => DO[o]).join(' et ');
+function nowText(w) {
+  const m = mission(w), v = m.suivi;
+  if (w.step === 3) return 'Relis ta fiche, écris ce que tu as appris, puis touche « ' + (solo ? 'Rendre au professeur' : 'Terminer') + ' ».';
+  if (live(w)) return w.step === 0 ? `Lis la demande du professeur et les trois consignes${m.outils ? ', puis ' + doing(m) : ''}.` : w.step === 1 ? `Fais ta tournée. Pour chaque ligne : ${v.anonyme ? '' : 'écris le nom, '}${v.etats ? 'touche une réponse, ' : ''}puis note ${v.etats ? 'une précision' : 'ce que tu as vu'}. Il en faut au moins ${v.min}.` : 'Relis tes relevés, puis écris ta proposition.';
+  if (m.pari) return ['Écris trois questions et ce que tu prévois pour chacune.', 'Observe la séance et note ce qui s’est vraiment passé.', 'Compare tes prévisions et la réalité, puis explique ce qui t’a surpris.'][w.step];
+  return [`Suis les trois consignes, puis ${doing(m)}.`, 'Va faire essayer ton travail à des camarades. Reviens ensuite noter ce que tu as vu.', 'Choisis une seule chose à améliorer. Écris-la, puis corrige ton travail.'][w.step];
+}
 const more = w => `<details class="box"><summary><b>Ce que j’apprends et comment réussir</b></summary><p style="margin-top:8px">Tu apprends à ${mission(w).apprend || 'mieux comprendre l’activité'}.</p>${mission(w).criteres?.length ? `<ul>${mission(w).criteres.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}</details>`;
 const todo = l => `<ol class="todo">${l.map(b => `<li>${b}</li>`).join('')}</ol>`;
 const critGoal = w => mission(w).criteres?.length ? `<div class="box"><b>C’est réussi si…</b><ul>${mission(w).criteres.map(x => `<li>${x}</li>`).join('')}</ul></div>` : '';
@@ -460,12 +471,13 @@ function workLive(w) {
   const cmd = `<div class="box press"><b>La demande du professeur</b><p class="cmd">${esc(w.commande || m.titre)}</p>${w.rdv && w.rdv !== RDV[0] ? `<p>On fait le point : ${esc(low(w.rdv))}.</p>` : ''}</div>`, safe = `<p class="box safe"><b>Sécurité.</b> ${act(w).securite}</p>`;
   hero(m.titre, w.step ? m.classe : w.name + ', le professeur compte sur toi. ' + m.classe, terrain(w), true);
   let html;
-  if (w.step === 0) html = `<div class="duo"><div class="brief">${cmd}<h2 style="margin-top:24px">Ce que tu vas faire</h2>${todo(m.brief)}<p class="box gift"><b>C’est toi qui décides</b><br>${m.decide}</p>${tips(w)}${safe}${more(w)}${contract(w)}</div><div>${m.outils ? toolsUI(w) : `<h2>Avant de partir</h2><ol class="go3"><li>Relis la demande : tu sais ce que tu cherches ?</li><li>Repère tes ${m.suivi.nom === 'Groupe' ? 'groupes' : 'camarades'} et ton trajet.</li><li>Une question ? Pose-la maintenant au professeur.</li></ol>`}</div></div>${next('J’y vais')}`;
-  if (w.step === 1) html = `<div class="duo"><div class="brief">${cmd}${tips(w)}${safe}${(m.live || []).map(c => area('f.' + c[0], c[1], c[2], w.f[c[0]], c[3])).join('')}</div><div data-part="suivi">${rowsUI(w)}</div></div>${next('Conclure')}`;
-  if (w.step === 2) { const meet = w.rdv && w.rdv !== RDV[0]; html = `<div class="duo"><div class="brief"><h2>${meet ? 'Faites le point' : 'Tire tes conclusions'}</h2><p class="box gift" style="margin:12px 0"><b>Tes relevés</b><br>${readRows(w)}</p><p>${meet ? 'Trente secondes suffisent : ce qu’il t’a demandé, ce que tu as vu, ce que tu proposes.' : 'Appuie ta proposition sur ces relevés. Le professeur la lira au contrôle.'}</p></div><div>${area('change', m.reco[0], m.reco[1], w.change, 3)}${meet ? `<div class="box" style="margin-top:26px"><b>La réponse du professeur</b>${answer(w)}</div>` : ''}</div></div>${next('Rendre compte')}`; }
-  if (w.step === 3) html = `${learned(w)}<h2 class="noshow" style="margin-bottom:14px">Ce que la classe verra</h2>${ficheLive(w, true)}<section class="noshow"><h2>Ton annonce</h2><p class="soft" style="margin:6px 0 10px">Vingt secondes, avec tes mots.</p><ol class="cues"><li>« Aujourd’hui, le professeur m’a confié une tâche. »</li><li>${w.mid === 'ast-pepites' ? 'Cite les trois réussites, avec un fait précis pour chacune.' : w.mid === 'ast-radar' ? '« J’ai aidé le professeur à voir où aller en premier. » Ne nomme aucun groupe.' : `« J’ai proposé : ${esc(low(w.change))} »`}</li><li>${w.suite ? `« Résultat : ${esc(low(w.suite))}. »` : 'Dis ce qui va changer grâce à toi.'}</li></ol>${w.adapt.includes('discret') ? tips({ ...w, adapt: ['discret'] }) : ''}</section>
-    <div class="row end noshow"><button data-prev>Étape précédente</button><div class="row"><button data-show>Montrer en grand</button>${solo ? '<button class="go" data-give-back>Rendre au professeur</button>' : '<button class="go" data-finish>Terminer</button>'}</div></div>`;
-  main.innerHTML = `<nav class="steps noshow" aria-label="Étapes">${['Préparer', 'Appliquer', 'Conclure', 'Rendre compte'].map((n, i) => `<button data-step="${i}" ${i === w.step ? 'aria-current="step"' : ''} class="${i < w.step ? 'past' : ''}"><span>${i + 1}. ${n}<small>${PLAN[i]}</small></span></button>`).join('')}</nav>` + html;
+  if (w.step === 0) html = `<div class="duo"><div class="brief">${cmd}<h2 style="margin-top:24px">Ce que tu vas faire</h2>${todo(m.brief)}<p class="box gift"><b>C’est toi qui décides</b><br>${m.decide}</p>${tips(w)}${safe}${more(w)}${contract(w)}</div><div>${m.outils ? toolsUI(w) : `<h2>Avant de partir</h2><ol class="go3"><li>Relis la demande : tu sais ce que tu cherches ?</li><li>Repère tes ${m.suivi.nom === 'Groupe' ? 'groupes' : 'camarades'} et ton trajet.</li><li>Une question ? Pose-la maintenant au professeur.</li></ol>`}</div></div>${next('Étape suivante')}`;
+  if (w.step === 1) html = `<div class="duo"><div class="brief">${cmd}${tips(w)}${safe}${(m.live || []).map(c => area('f.' + c[0], c[1], c[2], w.f[c[0]], c[3])).join('')}</div><div data-part="suivi">${rowsUI(w)}</div></div>${next('Étape suivante')}`;
+  if (w.step === 2) { const meet = w.rdv && w.rdv !== RDV[0]; html = `<div class="duo"><div class="brief"><h2>${meet ? 'Faites le point' : 'Tire tes conclusions'}</h2><p class="box gift" style="margin:12px 0"><b>Tes relevés</b><br>${readRows(w)}</p><p>${meet ? 'Trente secondes suffisent : ce qu’il t’a demandé, ce que tu as vu, ce que tu proposes.' : 'Appuie ta proposition sur ces relevés. Le professeur la lira au contrôle.'}</p></div><div>${area('change', m.reco[0], m.reco[1], w.change, 3)}${meet ? `<div class="box" style="margin-top:26px"><b>La réponse du professeur</b>${answer(w)}</div>` : ''}</div></div>${next('Étape suivante')}`; }
+  if (w.step === 3) html = `${ficheLive(w, true)}<div class="noshow" style="margin-top:30px">${learned(w)}</div>
+    <details class="box noshow"><summary><b>Si je présente mon travail à la classe</b></summary><p class="soft" style="margin:6px 0 10px">Vingt secondes, avec tes mots.</p><ol class="cues"><li>« Aujourd’hui, le professeur m’a confié une tâche. »</li><li>${w.mid === 'ast-pepites' ? 'Cite les trois réussites, avec un fait précis pour chacune.' : w.mid === 'ast-radar' ? '« J’ai aidé le professeur à voir où aller en premier. » Ne nomme aucun groupe.' : `« J’ai proposé : ${esc(low(w.change))} »`}</li><li>${w.suite ? `« Résultat : ${esc(low(w.suite))}. »` : 'Dis ce qui va changer grâce à toi.'}</li></ol>${w.adapt.includes('discret') ? tips({ ...w, adapt: ['discret'] }) : ''}<button data-show>Montrer ma fiche en grand</button></details>
+    <div class="row end noshow"><button data-prev>Étape précédente</button><div class="row">${solo ? '<button class="go" data-give-back>Rendre au professeur</button>' : '<button class="go" data-finish>Terminer</button>'}</div></div>`;
+  main.innerHTML = `<nav class="steps noshow" aria-label="Étapes">${['Préparer', 'Appliquer', 'Conclure', 'Rendre compte'].map((n, i) => `<button data-step="${i}" ${i === w.step ? 'aria-current="step"' : ''} class="${i < w.step ? 'past' : ''}"><span>${i + 1}. ${n}<small>${PLAN[i]}</small></span></button>`).join('')}</nav>` + nowBox(nowText(w)) + html;
   if (w.step < 3) main.querySelector('.brief')?.insertAdjacentHTML('beforeend', stuck(w));
 }
 /* open : version montrée à la classe. Le détail des groupes et des élèves reste au professeur. */
@@ -481,26 +493,27 @@ function work() {
   const m = mission(w); if (!w.t0 && !w.opts.length) { w.t0 = Date.now(); save(); }
   if (w.opts.length) return choose(w);
   if (w.done && !solo) return view.handed ? handed(w) : finished(w);
-  if (m.tenir) return workRole(w);
+  if (m.tenir) { if (m.tenir === 'poule' && w.jeu.eq.length < 3) w.step = 0; return workRole(w); }
   if (live(w)) return workLive(w);
   hero(m.titre, w.step ? m.cadeau : 'Tâche de ' + w.name + ', ' + m.role.toLowerCase() + '. ' + m.cadeau, m.act, true);
   const next = t => `<div class="row end noshow">${w.step ? '<button data-prev>Étape précédente</button>' : ELEVE ? '<button data-home>Mes tâches</button>' : solo ? '<span></span>' : '<button data-home>Retour professeur</button>'}<button class="go" data-next>${t}</button></div>`;
   const safe = `<p class="box safe"><b>Sécurité.</b> ${act(w).securite}</p>`, M = m.mots || {}, idea = m.idees && IDEES[m.idees];
   let html;
-  if (w.step === 0) html = `<div class="duo"><div class="brief"><h2>Ce que tu vas faire</h2>${todo(m.brief)}${w.commande ? `<div class="box press"><b>La demande du professeur</b><p class="cmd">${esc(w.commande)}</p></div>` : ''}${m.aide ? `<div class="box"><b>${m.aide[0]}</b><ul>${m.aide[1].map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${idea ? `<div class="box"><b>${idea[0]}</b><ul>${idea[1][terrain(w)].map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${m.charte ? `<div class="box press"><b>Carte de presse EPS</b><p>${esc(w.name)} · ${esc(w.cls)}</p><ul>${CHARTE.map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${tips(w)}${safe}${more(w)}${contract(w)}${level(w.cls) === 'lycee' && m.lycee ? `<div class="box"><b>Pour aller plus loin</b><br>${m.lycee}</div>` : ''}</div><div>${toolsUI(w)}</div></div>${next(m.pari ? 'Enregistrer mes hypothèses' : 'Mon travail est prêt')}`;
+  if (w.step === 0) html = `<div class="duo"><div class="brief"><h2>Ce que tu vas faire</h2>${todo(m.brief)}${w.commande ? `<div class="box press"><b>La demande du professeur</b><p class="cmd">${esc(w.commande)}</p></div>` : ''}${m.aide ? `<div class="box"><b>${m.aide[0]}</b><ul>${m.aide[1].map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${idea ? `<div class="box"><b>${idea[0]}</b><ul>${idea[1][terrain(w)].map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${m.charte ? `<div class="box press"><b>Carte de presse EPS</b><p>${esc(w.name)} · ${esc(w.cls)}</p><ul>${CHARTE.map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${tips(w)}${safe}${more(w)}${contract(w)}${level(w.cls) === 'lycee' && m.lycee ? `<div class="box"><b>Pour aller plus loin</b><br>${m.lycee}</div>` : ''}</div><div>${toolsUI(w)}</div></div>${next(m.pari ? 'Enregistrer mes hypothèses' : 'Étape suivante')}`;
   if (w.step === 1) {
     const people = classe ? classe.students.filter(s => s.active && s.id !== w.sid) : [];
     html = `<div class="duo"><div class="brief"><h2>${M.t1 || 'À appliquer avec la classe'}</h2><p style="margin-top:12px">${m.essai}</p>${tips(w)}${safe}</div><div>
     ${m.pari ? bets(w) + m.live.map(c => area('f.' + c[0], c[1], c[2], w.f[c[0]], 1)).join('') : ''}${m.verif || w.valid ? `<label class="checkline box safe"><input type="checkbox" data-chk="accord" ${w.accord ? 'checked' : ''}><span>${w.valid ? 'J’ai montré mon travail au professeur. Il est d’accord pour l’appliquer.' : m.accord || 'J’ai vérifié : c’est sans danger et je ne change aucune règle de sécurité. Si j’ai un doute, je ne le fais pas appliquer.'}</span></label>` : ''}
     <span class="t">${M.qui || 'Avec qui l’as-tu appliqué ?'}</span>${people.length ? `<div class="row">${people.map(s => `<button data-who="${esc(s.name)}" aria-pressed="${w.who.includes(s.name)}">${esc(s.name)}</button>`).join('')}</div>` : `<input type="text" id="who" data-who-text maxlength="200" aria-label="Prénoms de ceux qui ont essayé" placeholder="Ex. : Tom, Zoé" value="${esc(w.who.join(', '))}">`}
     ${area('plus', ...(M.plus || ['Ce qui a bien marché', 'Ex. : ils ont compris tout de suite']), w.plus)}${m.pari ? '' : area('moins', ...(M.moins || ['Ce qui a posé problème', 'Ex. : la cible était trop petite']), w.moins)}
-    ${m.pari ? '' : `<label class="checkline" style="margin-top:12px"><input type="checkbox" data-chk="noTry" ${w.noTry ? 'checked' : ''}><span>Pas d’application possible aujourd’hui</span></label>`}</div></div>${next('Ajuster mon travail')}`;
+    ${m.pari ? '' : `<label class="checkline" style="margin-top:12px"><input type="checkbox" data-chk="noTry" ${w.noTry ? 'checked' : ''}><span>Pas d’application possible aujourd’hui</span></label>`}</div></div>${next('Étape suivante')}`;
   }
-  if (w.step === 2) html = `<div class="duo"><div class="brief"><h2>${M.t2 || 'Change une seule chose'}</h2><p style="margin:12px 0">${M.p2 || 'Appuie-toi sur ce que l’application a montré.'}</p>${w.moins.trim() && !m.secret ? `<p class="box gift"><b>Le problème repéré</b><br>${esc(w.moins)}</p>` : ''}${area('change', ...(M.change || ['Ce que je change, et pourquoi', 'Ex. : j’agrandis la cible pour que ce soit plus facile']), w.change, 3)}</div><div>${m.pari ? bets(w) : toolsUI(w)}</div></div>${next('Rendre compte')}`;
-  if (w.step === 3) html = `${learned(w)}<div class="noshow" style="max-width:640px;margin-bottom:20px">${area('titre', 'Le titre de ta fiche', m.titre, title(w) === m.titre ? w.titre : title(w), 1)}</div>${fiche(w)}
-    <section class="noshow"><h2>Ton passage devant la classe</h2><p class="soft" style="margin:6px 0 10px">Une minute suffit. Ces trois phrases peuvent t’aider.</p><ol class="cues">${cues(w)}</ol>${w.adapt.includes('discret') ? tips({ ...w, adapt: ['discret'] }) : ''}</section>
-    <div class="row end noshow"><button data-prev>Étape précédente</button><div class="row"><button data-show>Montrer en grand</button>${solo ? '<button class="go" data-give-back>Rendre au professeur</button>' : '<button class="go" data-finish>Terminer</button>'}</div></div>`;
-  main.innerHTML = steps(w) + html;
+  if (w.step === 2) html = `<div class="duo"><div class="brief"><h2>${M.t2 || 'Change une seule chose'}</h2><p style="margin:12px 0">${M.p2 || 'Appuie-toi sur ce que l’application a montré.'}</p>${w.moins.trim() && !m.secret ? `<p class="box gift"><b>Le problème repéré</b><br>${esc(w.moins)}</p>` : ''}${area('change', ...(M.change || ['Ce que je change, et pourquoi', 'Ex. : j’agrandis la cible pour que ce soit plus facile']), w.change, 3)}</div><div>${m.pari ? bets(w) : toolsUI(w)}</div></div>${next('Étape suivante')}`;
+  if (w.step === 3) html = `${fiche(w)}<div class="noshow" style="margin-top:30px">${learned(w)}</div>
+    <details class="box noshow"><summary><b>Changer le titre de ma fiche</b></summary>${area('titre', 'Le titre de ta fiche', m.titre, title(w) === m.titre ? w.titre : title(w), 1)}</details>
+    <details class="box noshow"><summary><b>Si je présente mon travail à la classe</b></summary><p class="soft" style="margin:6px 0 10px">Une minute suffit. Ces trois phrases peuvent t’aider.</p><ol class="cues">${cues(w)}</ol>${w.adapt.includes('discret') ? tips({ ...w, adapt: ['discret'] }) : ''}<button data-show>Montrer ma fiche en grand</button></details>
+    <div class="row end noshow"><button data-prev>Étape précédente</button><div class="row">${solo ? '<button class="go" data-give-back>Rendre au professeur</button>' : '<button class="go" data-finish>Terminer</button>'}</div></div>`;
+  main.innerHTML = steps(w) + nowBox(nowText(w)) + html;
   if (w.step < 3) main.querySelector('.brief')?.insertAdjacentHTML('beforeend', stuck(w));
 }
 const bets = w => `<div class="bets">${[1, 2, 3].filter(i => w.f['q' + i].trim()).map(i => `<div><b>${esc(w.f['q' + i])}</b><p>Hypothèse : <strong>${esc(w.f['p' + i] || '…')}</strong></p>${w.step > 1 ? `<p>Réalité : <strong>${esc(w.f['r' + i] || '…')}</strong></p>` : ''}</div>`).join('')}</div>`;
@@ -508,7 +521,7 @@ function cues(w) {
   const m = mission(w);
   if (m.journal) return [m.journal === 'radio' ? 'Pose ton iPad, respire, puis lance ta chronique en souriant.' : '« Voici ce que j’ai choisi de vous raconter… »', m.journal === 'interview' ? 'Lis une question et sa réponse, celle qui t’a le plus surpris.' : 'Lis ton titre, puis tes deux premières phrases.', 'Termine en remerciant la personne qui t’a aidé.'].map(x => `<li>${x}</li>`).join('');
   return [`« Ma tâche : ${esc(low(title(w)))}. J’ai appris à ${m.apprend || 'mieux comprendre l’activité'}. »`, w.noTry || !w.who.length ? '« Nous pourrons l’appliquer à la prochaine séance. »' : `« ${esc(joinNames(w.who))} ${w.who.length > 1 ? 'l’ont appliqué' : 'l’a appliqué'}. ${w.plus.trim() ? 'Ce qui a marché : ' + esc(low(w.plus)) : ''} »`, w.change.trim() ? `« Ensuite, j’ai ajusté une chose : ${esc(low(w.change))} »` : '« Voici ce que j’aimerais encore améliorer… »'].map(x => `<li>${x}</li>`).join(''); }
-const low = s => { s = s.trim(); return s[0].toLowerCase() + s.slice(1); }, joinNames = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' et ' + a.at(-1) : a[0] || '';
+const low = s => { s = s.trim(); return !s ? '' : s[0].toLowerCase() + s.slice(1); }, joinNames = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' et ' + a.at(-1) : a[0] || '';
 /* Mise en page de journal pour les reporters. */
 function journal(w) {
   const m = mission(w), f = Object.fromEntries(Object.entries(w.f).map(([k, v]) => [k, esc(v.trim())])), quote = f.citation ? `<blockquote>« ${f.citation.replace(/^[«"“\s]+|[»"”\s]+$/g, '')} »${f.auteurcit ? `<cite>${f.auteurcit}</cite>` : ''}</blockquote>` : '';
@@ -522,7 +535,7 @@ function fiche(w) {
   if (mission(w).journal) return journal(w);
   const m = mission(w), notes = w.items.filter(i => i.k === 'num'), cards = w.cards.filter(c => c.t.trim() || c.d.trim());
   const left = [m.pari ? bets({ ...w, step: 3 }) : '', m.outils?.includes('plan') && w.items.length ? drawBoard(w) : '', m.outils?.includes('impacts') && w.hits.length ? drawHits(w) + `<p style="margin-top:8px">${readHits(w)}</p>` : '', notes.some(n => n.t.trim()) ? `<ol style="margin-top:14px">${notes.map(n => `<li>${esc(n.t) || '…'}</li>`).join('')}</ol>` : '', m.outils?.includes('cartes') && cards.length ? `<ol>${cards.map(c => `<li><b>${esc(c.t)}</b>${m.cartes.minutes ? ` (${c.m} min)` : ''}${c.d.trim() ? '<br>' + esc(c.d) : ''}</li>`).join('')}</ol>` : ''].join('');
-  const M = m.mots || {}, dl = [...(m.pari ? [] : m.champs || []).filter(c => w.f[c[0]].trim() && w.f[c[0]].trim() !== title(w)).map(c => [c[1], w.f[c[0]]]), ...(!w.noTry && w.plus.trim() ? [[M.plus?.[0] || 'Ce qui a fonctionné', w.plus]] : []), ...(m.secret && w.moins.trim() ? [[M.moins[0], w.moins]] : []), ...(w.change.trim() ? [[M.change?.[0] || 'Ce que j’ai ajusté', w.change]] : []), ...(w.appris.trim() ? [['Ce que j’ai appris', w.appris]] : []), ...(w.suite ? [['La réponse du professeur', w.suite + (w.suiteMot.trim() ? '\n' + w.suiteMot.trim() : '')]] : []), ...(w.forts.length || w.mot.trim() ? [['Ce qu’il a apprécié', [w.forts.join(' · '), w.mot.trim()].filter(Boolean).join('\n')]] : [])];
+  const M = m.mots || {}, dl = [...(m.pari ? [] : m.champs || []).filter(c => w.f[c[0]].trim() && w.f[c[0]].trim() !== title(w)).map(c => [c[1], w.f[c[0]]]), ...(!w.noTry && w.plus.trim() ? [[M.plus?.[0] || 'Ce qui a fonctionné', w.plus]] : []), ...(m.secret && M.moins && w.moins.trim() ? [[M.moins[0], w.moins]] : []), ...(w.change.trim() ? [[M.change?.[0] || 'Ce que j’ai ajusté', w.change]] : []), ...(w.appris.trim() ? [['Ce que j’ai appris', w.appris]] : []), ...(w.suite ? [['La réponse du professeur', w.suite + (w.suiteMot.trim() ? '\n' + w.suiteMot.trim() : '')]] : []), ...(w.forts.length || w.mot.trim() ? [['Ce qu’il a apprécié', [w.forts.join(' · '), w.mot.trim()].filter(Boolean).join('\n')]] : [])];
   return `<article class="fiche"><header><p>${ACTIVITES[terrain(w)].nom} · ${m.role}</p><h2 id="ficheT">${esc(title(w))}</h2></header><div class="body">${left ? `<div>${left}</div>` : ''}${dl.length ? `<dl>${dl.map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>` : ''}</div><footer>Travail de ${esc(w.name)}${w.cls ? ' · ' + esc(w.cls) : ''}${!w.noTry && w.who.length ? ' · appliqué avec ' + esc(joinNames(w.who)) : ''}</footer></article>`;
 }
 function sendable(w) { const s = student(w); return !!s && !classe.test && (s.active || classe.excusedResults === true); }
@@ -532,6 +545,7 @@ function handed(w) {
   main.innerHTML = `<div class="box gift"><b>Rends l’iPad au professeur</b><p>Il va contrôler ton travail. Tu pourras lui expliquer ce que tu as appris.</p></div><div class="row end noshow"><button data-resume>Corriger mon travail</button><button data-control>Contrôle du professeur</button></div>`;
 }
 /* Contrôle de fin : l'essentiel d'abord, pour décider vite. */
+const others = w => S.works.filter(x => x !== w && x.date === w.date && x.done && !x.verdict);
 function trace(w, card) {
   const m = mission(w), min = w.t0 && w.t1 > w.t0 ? Math.round((w.t1 - w.t0) / 60000) : 0, bits = [];
   if (min && min < 240) bits.push(min + ' min entre l’ouverture et la remise');
@@ -540,7 +554,7 @@ function trace(w, card) {
   if (w.items.length) bits.push(w.items.length + ' éléments sur le schéma'); if (w.hits.length) bits.push(w.hits.length + ' coups relevés'); if (live(w)) bits.push(used(w).length + ' observations'); if (m.tenir) bits.push(roleSum(w));
   bits.push(w.noTry ? 'pas appliqué avec la classe' : w.who.length ? 'appliqué avec ' + w.who.length + ' camarade' + (w.who.length > 1 ? 's' : '') : ''); return bits.filter(Boolean).join(' · ');
 }
-const control = w => `<section class="control noshow"><h2>Contrôle</h2><p class="soft">${trace(w)}</p><p class="big">« ${esc(w.appris.trim() || 'Rien d’écrit')} »</p><p class="soft">Ce qu’il dit avoir appris</p>${w.question.trim() ? `<p class="box gift"><b>Sa question</b><br>${esc(w.question)}</p>` : ''}<div class="row"><button class="${w.verdict ? '' : 'go'}" data-verdict="ok" aria-pressed="${w.verdict === 'ok'}">Valider le travail</button><button data-verdict="todo" aria-pressed="${w.verdict === 'todo'}">À compléter</button><button data-scan>Scanner l’élève suivant</button></div></section>`;
+const control = w => `<section class="control noshow"><h2>Contrôle</h2><p class="soft">${trace(w)}</p><p class="big">« ${esc(w.appris.trim() || 'Rien d’écrit')} »</p><p class="soft">Ce qu’il dit avoir appris</p>${w.question.trim() ? `<p class="box gift"><b>Sa question</b><br>${esc(w.question)}</p>` : ''}<div class="row"><button class="${w.verdict ? '' : 'go'}" data-verdict="ok" aria-pressed="${w.verdict === 'ok'}">${others(w).length && !w.verdict ? 'Valider et passer au suivant' : 'Valider le travail'}</button><button data-verdict="todo" aria-pressed="${w.verdict === 'todo'}">À compléter</button><button data-scan>Scanner l’élève suivant</button></div></section>`;
 function finished(w) {
   hero(w.name + ' a terminé', 'Lis l’essentiel et décide. Le détail est en dessous, si tu en as besoin.', mission(w).act === 'reporter' ? 'reporter' : terrain(w), true);
   main.innerHTML = `${control(w)}${fiche(w)}${validate(w)}<section class="noshow"><h2>Ta réponse</h2><p class="soft" style="margin:4px 0 12px">Facultatif. Elle s’ajoute à sa fiche.</p>${answer(w)}</section>
@@ -602,15 +616,15 @@ async function handIn(w) {
   } catch { $('#qrc')?.replaceWith('QR code indisponible sur cet iPad. Envoie le fichier.'); }
 }
 async function scan() {
-  modal('<h2 id="dlgT">' + (ELEVE ? 'Scanne ta tâche' : 'Scanne le travail de l’élève') + '</h2><p id="scanMsg" role="status" style="margin:8px 0 12px">Ouverture de la caméra…</p><video id="cam" playsinline muted style="width:100%;border-radius:12px;background:#071f22;aspect-ratio:4/3;object-fit:cover"></video><div class="row end"><span></span><button data-close>Annuler</button></div>');
-  let live = true, stream = null; stopDlg = () => { live = false; stream?.getTracks().forEach(t => t.stop()); };
+  modal('<h2 id="dlgT">' + (ELEVE ? 'Scanne ta tâche' : 'Scanne le travail de l’élève') + '</h2><p id="scanMsg" role="status" style="margin:8px 0 12px">Ouverture de la caméra…</p><video id="cam" playsinline muted style="width:100%;border-radius:12px;background:#071f22;aspect-ratio:4/3;object-fit:cover"></video><ul id="scanList" class="got"></ul><div class="row end"><span></span><button class="go" data-close id="scanEnd">Annuler</button></div>');
+  let live = true, stream = null; const got = []; stopDlg = () => { live = false; stream?.getTracks().forEach(t => t.stop()); if (got.length) go(got.length === 1 ? { page: 'work', id: got[0] } : { page: 'prof' }); };
   const say = t => { const m = $('#scanMsg'); if (m) m.textContent = t; };
   try {
     if (!window.jsQR) await new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src: 'jsQR.js', onload: ok, onerror: no })));
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } });
     if (!live) return stream.getTracks().forEach(t => t.stop());
     const v = $('#cam'); v.srcObject = stream; await v.play(); say(ELEVE ? 'Place le QR code du professeur dans l’image.' : 'Place le QR code de l’élève dans l’image.');
-    const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); let id = '', parts = [], turn = 0;
+    const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); let id = '', parts = [], turn = 0; const seen = new Map();
     while (live) {
       await new Promise(r => setTimeout(r, 60));
       if (!live || !v.videoWidth) continue;
@@ -621,11 +635,15 @@ async function scan() {
       if (ELEVE) { if (!code?.data) continue; const t = /#[mz]=[A-Za-z0-9_-]+$/.exec(code.data); if (t) { dlg.close(); history.replaceState(null, '', location.pathname + t[0]); if (await openLink()) { draw(); scrollTo(0, 0); } return; } say('Ce QR code n’est pas une tâche. Demande le bon code à ton professeur.'); continue; }
       const m = code && /^EA1\|([a-f0-9]{16})\|(\d{1,2})\|(\d{1,2})\|([A-Za-z0-9_-]{1,900})$/.exec(code.data);
       if (!m) { if (code?.data) say('Ce QR code n’est pas un travail rendu. L’élève doit toucher « Rendre au professeur ».'); continue; }
-      const n = +m[3]; if (m[1] !== id || parts.length !== n) { id = m[1]; parts = Array(n).fill(''); }
+      const n = +m[3], old = seen.get(m[1]);
+      if (old && old.length === n && old[+m[2]] === m[4]) { say(`✓ Travail de ${old.nom} reçu. Vise l’écran de l’élève suivant, ou touche « Terminer ».`); continue; }
+      if (m[1] !== id || parts.length !== n) { id = m[1]; parts = Array(n).fill(''); }
       if (+m[2] >= n) continue;
-      parts[+m[2]] = m[4]; const got = parts.filter(Boolean).length; say(`Partie ${got} sur ${n} reçue. Garde l’image stable.`);
-      if (got < n) continue;
-      const d = await unpack(parts); dlg.close(); return accept(d, d.hasPhoto);
+      parts[+m[2]] = m[4]; const here = parts.filter(Boolean).length; say(`Partie ${here} sur ${n} reçue. Garde l’image stable.`);
+      if (here < n) continue;
+      const d = await unpack(parts), w = accept(d, d.hasPhoto, true); id = ''; if (!w) continue;
+      const copy = [...parts]; copy.nom = w.name + (d.hasPhoto ? ' (sans la photo)' : ''); seen.set(w.id, copy); if (!got.includes(w.id)) got.push(w.id);
+      $('#scanList').innerHTML = got.map(k => `<li>✓ ${esc(S.works.find(x => x.id === k).name)}</li>`).join(''); $('#scanEnd').textContent = 'Terminer (' + nb(got.length, 'travail').replace('travails', 'travaux') + ')'; navigator.vibrate?.(80);
     }
   } catch (e) { if (live) say(e?.name === 'NotAllowedError' ? 'Caméra refusée. Autorise-la dans les réglages, ou ' + (ELEVE ? 'utilise l’appareil photo de l’iPad.' : 'demande le fichier à l’élève.') : ELEVE ? 'Lecture impossible ici. Utilise l’appareil photo de l’iPad.' : 'Lecture impossible ici. Demande le fichier à l’élève par AirDrop.'); }
 }
@@ -636,15 +654,17 @@ async function sendFile(label, data, done) {
   toast('Fichier téléchargé.');
 }
 function giveBack(w) { w.done = true; save(); return sendFile('EPS-Autrement ' + w.name + ' ' + frDate(w.date).replaceAll('/', '-'), { format: FORMAT, work: w }, 'Vérifie que ton professeur l’a bien reçu.'); }
-function accept(raw, lostPhoto) {
+function accept(raw, lostPhoto, chain) {
   const w = clean(raw); if (!w) throw Error('invalide');
-  const old = S.works.find(x => x.id === w.id);
-  if (old?.done && !confirm('Remplacer la version déjà reçue de ' + old.name + ' ?')) return;
-  if (old) Object.assign(w, { sid: old.sid, name: old.name, cls: old.cls, forts: old.forts, mot: old.mot, crit: old.crit, verdict: old.verdict, suite: w.suite || old.suite, suiteMot: w.suiteMot || old.suiteMot });
+  const old = S.works.find(x => x.id === w.id), same = old?.done && old.t1 === w.t1;
+  if (same && chain) return old;
+  if (old?.done && !same && old.verdict === 'ok' && !confirm('Tu as déjà validé ce travail de ' + old.name + '. Le remplacer par la nouvelle version ?')) return chain ? old : null;
+  if (old) Object.assign(w, { sid: old.sid, name: old.name, cls: old.cls, forts: old.forts, mot: old.mot, crit: old.crit, verdict: same ? old.verdict : '', suite: w.suite || old.suite, suiteMot: w.suiteMot || old.suiteMot });
   else { w.forts = []; w.mot = ''; if (classe && !classe.students.some(s => s.id === w.sid)) w.sid = ''; }
   w.done = true; w.step = 3;
   if (old) S.works[S.works.indexOf(old)] = w; else S.works.unshift(w);
-  report(w); save(); go({ page: 'work', id: w.id });
+  report(w); save(); if (chain) return w;
+  go({ page: 'work', id: w.id });
   toast(lostPhoto ? 'Travail de ' + w.name + ' reçu, sans la photo.' : 'Travail de ' + w.name + ' reçu.');
 }
 async function receive(file) {
@@ -673,6 +693,11 @@ async function takePhoto(file) {
 function draw() { if (ELEVE && !(view.page === 'work' && cur())) { solo = null; view = { page: 'eleve' }; return eleve(); } document.body.classList.toggle('show', showing); view.page === 'work' && cur() ? work() : view.page === 'assign' ? assign() : view.page === 'order' ? order() : view.page === 'lib' ? lib() : view.page === 'edit' ? edit() : (view = { page: 'prof' }, prof()); if (showing) main.insertAdjacentHTML('beforeend', '<div class="row end"><span></span><button class="go" data-hide>Fermer la présentation</button></div>'); }
 function go(v) { if (v.page === 'assign' && S.fam === 'reporter') S.fam = 'observer'; if (v.page === 'edit') v.first = JSON.stringify(v.draft); $('#toast').hidden = true; view = v; sel = -1; undo = []; showing = false; if (ELEVE) { solo = v.page === 'work' ? v.id : null; if (!solo && location.hash) history.replaceState(null, '', location.pathname); } draw(); scrollTo(0, 0); }
 function setStep(w, i) { $('#toast').hidden = true; w.step = i; sel = -1; undo = []; save(); draw(); scrollTo(0, 0); }
+/* Le message reste affiché au-dessus du bouton, et la première case vide est mise en évidence. */
+function missing(t) {
+  main.querySelector('#why')?.remove(); main.querySelector('.end').insertAdjacentHTML('beforebegin', `<p class="box safe" id="why" role="alert"><b>Il manque quelque chose.</b> ${esc(t)}</p>`);
+  const e = [...main.querySelectorAll('.duo input[type=text], .duo textarea')].find(x => !x.value.trim() && x.offsetParent && x.id !== 'question' && !('n' in x.dataset)); if (e && !/dessin|observation|conseil|match|score|coup/i.test(t)) { e.classList.add('empty'); e.scrollIntoView({ block: 'center' }); e.focus({ preventScroll: true }); }
+}
 function advance(w, to) {
   if (mission(w).tenir) { const why = to > 0 && roleReady(w, to); if (why) { if (w.step !== why[1]) setStep(w, why[1]); toast(why[0]); } return !why; }
   if (live(w)) {
@@ -744,17 +769,17 @@ document.addEventListener('click', e => {
   if (mission(w).pari && w.step > 0 && ((has('step') && d.step === '0') || (has('prev') && w.step === 1))) return toast('Tes hypothèses sont enregistrées, elles ne changent plus.');
   if (roleClick(w, d, b)) return;
   if (has('step')) { const to = +d.step; if (to <= w.step || advance(w, to)) setStep(w, to); }
-  else if (has('next')) { const to = mission(w).tenir && w.step ? 3 : w.step + 1; if (advance(w, to)) setStep(w, to); }
+  else if (has('next')) { const to = mission(w).tenir && w.step ? 3 : w.step + 1; if (advance(w, to)) setStep(w, to); else missing($('#toast').textContent); }
   else if (has('prev')) setStep(w, mission(w).tenir && w.step === 3 ? 1 : w.step - 1);
   else if (has('show')) { showing = true; draw(); scrollTo(0, 0); }
   else if (has('print')) window.print();
-  else if ((has('finish') || has('giveBack')) && !w.appris.trim()) { toast('Dernière étape : écris ce que tu as appris.'); $('#appris').focus(); }
+  else if ((has('finish') || has('giveBack')) && !w.appris.trim()) { toast('Dernière étape : écris ce que tu as appris.'); $('#appris').classList.add('empty'); $('#appris').scrollIntoView({ block: 'center' }); $('#appris').focus({ preventScroll: true }); }
   else if (has('finish')) { w.done = true; w.t1 = Date.now(); w.verdict = ''; view.handed = true; report(w); save(); draw(); scrollTo(0, 0); }
   else if (has('control')) { view.handed = false; draw(); scrollTo(0, 0); }
   else if (has('resume')) { w.done = false; view.handed = false; report(w); save(); draw(); scrollTo(0, 0); }
   else if (has('giveBack')) handIn(w);
   else if (has('sendFile')) giveBack(w);
-  else if (has('verdict')) { w.verdict = d.verdict; report(w); save(); go({ page: 'prof' }); toast(d.verdict === 'ok' ? 'Travail de ' + w.name + ' validé.' : w.name + ' devra compléter son travail.'); }
+  else if (has('verdict')) { const nx = !w.verdict && others(w)[0]; w.verdict = d.verdict; report(w); save(); go(nx ? { page: 'work', id: nx.id } : { page: 'prof' }); toast(d.verdict === 'ok' ? 'Travail de ' + w.name + ' validé.' : w.name + ' devra compléter son travail.'); }
   else if (has('reopen')) { w.done = false; w.verdict = ''; setStep(w, mission(w).tenir ? 1 : 2); }
   else if (has('del')) { if (confirm('Supprimer définitivement ce travail de ' + w.name + ' ?')) { S.works = S.works.filter(x => x !== w); save(); go({ page: 'prof' }); } }
   else if (has('take')) { Object.assign(w, clean({ ...w, mid: d.take, opts: [], step: 0, ...blank(d.take, w.sport) })); save(); draw(); scrollTo(0, 0); }
@@ -789,7 +814,7 @@ document.addEventListener('input', e => {
   else if (d.c) { const [i, k] = d.c.split(','); w.cards[i][k] = t.value; }
   else if ('whoText' in d) w.who = t.value.split(/,|;|\bet\b/).map(x => x.trim()).filter(Boolean);
   else return;
-  save();
+  t.classList.remove('empty'); save();
 });
 document.addEventListener('change', e => {
   const t = e.target, f = t.files?.[0];

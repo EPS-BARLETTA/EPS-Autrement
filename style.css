@@ -114,3 +114,5 @@ body.show .une .cols{font-size:24px}body.show .une .chapo{font-size:27px}
 .result{border:2px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:12px}.result h3{font-size:26px}.result .say{font-size:20px;font-weight:700;margin:6px 0 12px}.result .crn{margin-top:14px;font-weight:600}.result .tip{margin-top:14px;padding-top:12px;border-top:2px solid var(--line);overflow-wrap:anywhere}
 .bar{display:grid;grid-template-columns:52px minmax(0,1fr) 76px;gap:10px;align-items:center;margin-top:5px}.bar small{font-size:15px;color:var(--soft)}.bar.ap i{background:linear-gradient(90deg,var(--ok) var(--n),var(--line) var(--n))}.bar.av i{background:linear-gradient(90deg,#7fa5a3 var(--n),var(--line) var(--n))}.bar b{font-size:16px}
 dialog canvas{width:min(100%,64dvh)}
+.empty{border-color:var(--coral)!important;background:#fff4f1}.got{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:12px 0 0}.got li{padding:6px 14px;border-radius:99px;background:var(--ok);color:#fff;font-weight:700}
+details .cues{margin:10px 0 14px}dialog video{max-height:52dvh}

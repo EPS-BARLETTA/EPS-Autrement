@@ -104,3 +104,13 @@ body.show .une .cols{font-size:24px}body.show .une .chapo{font-size:27px}
 @media(min-width:760px){.fams{grid-template-columns:repeat(3,minmax(0,1fr))}.fams button{min-height:84px}}
 .act1 h2{margin-bottom:12px}.act2{margin-top:30px}.sport{color:var(--field);font-size:20px}
 #how{margin:0 0 14px}#how p:not(.cmd){font-weight:500;margin-top:4px}#how+.pal{margin-top:4px}
+/* Une consigne à la fois */
+.now{background:var(--sun);border-radius:14px;padding:16px 20px;margin-bottom:16px}.now b{display:block;font:700 30px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;overflow-wrap:anywhere}.now p{margin-top:6px;font-size:19px;font-weight:500}
+.todo{list-style:none;padding:0!important;counter-reset:t}.todo li{counter-increment:t;display:grid;grid-template-columns:38px minmax(0,1fr);gap:12px;align-items:start;font-size:19px;font-weight:600;margin-bottom:14px!important}.todo li::before{content:counter(t);width:36px;height:36px;border-radius:50%;background:var(--field);color:#fff;display:grid;place-items:center;font-weight:700}
+.auto{margin-top:14px;color:var(--soft);font-size:16px}
+.dots{list-style:none;display:flex;flex-wrap:wrap;gap:6px 8px;padding:0;margin:0 0 14px;scroll-margin-top:12px}.dots li{padding:5px 13px;border-radius:99px;background:var(--pane);color:var(--soft);font-size:16px;font-weight:600}.dots .past{color:var(--ok)}.dots .past::before{content:"✓ "}.dots [aria-current]{background:var(--ink);color:#fff}
+.gauge{margin:16px 0 4px}.gauge i,.bar i{display:block;height:14px;border-radius:9px;background:linear-gradient(90deg,var(--field) var(--n),var(--line) var(--n))}.gauge b{display:block;margin-bottom:6px}
+.foot{margin-top:22px}.foot .go,.foot button:last-child{margin-left:auto}
+.result{border:2px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:12px}.result h3{font-size:26px}.result .say{font-size:20px;font-weight:700;margin:6px 0 12px}.result .crn{margin-top:14px;font-weight:600}.result .tip{margin-top:14px;padding-top:12px;border-top:2px solid var(--line);overflow-wrap:anywhere}
+.bar{display:grid;grid-template-columns:52px minmax(0,1fr) 76px;gap:10px;align-items:center;margin-top:5px}.bar small{font-size:15px;color:var(--soft)}.bar.ap i{background:linear-gradient(90deg,var(--ok) var(--n),var(--line) var(--n))}.bar.av i{background:linear-gradient(90deg,#7fa5a3 var(--n),var(--line) var(--n))}.bar b{font-size:16px}
+dialog canvas{width:min(100%,64dvh)}
